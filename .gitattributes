@@ -1,0 +1,10 @@
+# Text files are stored and checked out with LF so Windows (core.autocrlf) and CI see the same bytes.
+* text=auto eol=lf
+
+# Binary fixtures and generated files
+*.pdf binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.png binary
+*.jpg binary
