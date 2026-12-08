@@ -1,0 +1,95 @@
+/**
+ * 정식 결과물 생성 스크립트 — 등록된 모든 예제를 Node에서 영문판·한국어판으로 렌더해 examples/output/<lang>/<id>.pdf 로 저장한다.
+ *
+ *   npm run examples:render      (= vite-node --config vitest.config.ts examples/render-all.ts)
+ *
+ *  - 폰트: 'preset-ko'(jsDelivr Pretendard .woff). Node에는 DOM이 없으므로 'from-page' 예제는 프리셋으로 치환한다.
+ *  - Node에는 canvas가 없어 래스터 SVG 폴백은 1×1 투명 PNG로 대체한다(벡터 SVG·PNG 이미지는 그대로).
+ *  - 용지는 플레이그라운드 기본값(A4 · pt · 세로). Page가 paper를 직접 지정한 예제는 그 값을 따른다.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { renderPdfToBytes, measurePdf, disposeFontCache, type RenderPdfConfig, type SvgAdapter } from 'behavon-jspdfex';
+import 'behavon-jspdfex/woff2';
+import 'behavon-jspdfex/variable-font';
+import { examples, paperConfig, type PaperVariant, type Lang } from './features/index';
+
+const OUT = fileURLToPath(new URL('./output/', import.meta.url));
+const LANGS: Lang[] = ['en', 'ko'];
+const VARIANT: PaperVariant = { format: 'a4', unit: 'pt', orientation: 'portrait' };
+
+/** 1×1 투명 PNG (래스터 SVG 폴백 대체) */
+const PNG_1x1 = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='),
+  (c) => c.charCodeAt(0),
+);
+const noRaster: SvgAdapter = { async rasterize() { return PNG_1x1; }, reset() {} };
+
+async function main() {
+  const rows: string[] = ['| id | lang | title | pages | size | diagnostics |', '| --- | --- | --- | ---: | ---: | --- |'];
+  const entries: Array<{ id: string; lang: Lang; title: string; pages: number; kb: string; diag: string }> = [];
+  for (const lang of LANGS) mkdirSync(`${OUT}${lang}/`, { recursive: true });
+  for (const ex of examples) for (const lang of LANGS) {
+    const cfg: RenderPdfConfig = {
+      ...ex.config,
+      paper: paperConfig(VARIANT),
+      webFonts: 'preset-ko',
+      svgAdapter: noRaster,
+      onOverflow: () => {},
+    };
+    const tree = await ex.build(VARIANT, lang);
+    const m = await measurePdf(tree, cfg);
+    const bytes = await renderPdfToBytes(tree, cfg);
+    writeFileSync(`${OUT}${lang}/${ex.id}.pdf`, bytes);
+    const codes = [...new Set(m.diagnostics.map((d) => d.code))].join(', ');
+    const diag = `${m.diagnostics.length}${codes ? ` (${codes})` : ''}`;
+    rows.push(`| [${ex.id}](./${lang}/${ex.id}.pdf) | ${lang} | ${ex.title[lang]} | ${m.pageCount} | ${(bytes.length / 1024).toFixed(0)} KB | ${diag} |`);
+    entries.push({ id: ex.id, lang, title: ex.title[lang], pages: m.pageCount, kb: `${(bytes.length / 1024).toFixed(0)} KB`, diag });
+    console.log(`${ex.id} [${lang}]: ${m.pageCount}p ${(bytes.length / 1024).toFixed(0)}KB diag=${m.diagnostics.length}`);
+  }
+  disposeFontCache();
+  writeFileSync(
+    `${OUT}README.md`,
+    [
+      '# examples/output — rendered examples',
+      '',
+      '`npm run examples:render` renders every example registered in `examples/features/index.ts` in Node, in English (`en/`) and Korean (`ko/`).',
+      'Fonts: the jsDelivr Pretendard (.woff) preset. Paper: A4 · pt · portrait unless the example sets its own paper on a Page.',
+      'Node has no canvas, so only the raster-SVG fallback is replaced by a 1×1 transparent PNG; the browser playground (`npm run playground`) rasterizes as usual.',
+      '',
+      '한국어: 이 폴더의 PDF는 `npm run examples:render`가 Node에서 생성한 것으로, `en/`은 영문판, `ko/`는 한국어판이다. 저장소에는 포함되지 않으므로(.gitignore) 필요하면 다시 생성한다.',
+      '',
+      ...rows,
+      '',
+    ].join('\n'),
+  );
+  // 같은 표를 GitHub Pages(https://behavon.github.io/jspdfex/)의 첫 화면으로. 플레이그라운드 두 개는 Pages 워크플로가 옆 폴더에 올린다.
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const htmlRows = entries.map(
+    (e) => `<tr><td><a href="./${e.lang}/${e.id}.pdf">${e.id}</a></td><td>${e.lang}</td><td>${esc(e.title)}</td><td class="n">${e.pages}</td><td class="n">${e.kb}</td><td>${esc(e.diag)}</td></tr>`,
+  );
+  writeFileSync(
+    `${OUT}index.html`,
+    [
+      '<!doctype html>',
+      '<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />',
+      '<title>behavon-jspdfex · rendered examples</title>',
+      '<style>body{font:14px/1.5 system-ui,sans-serif;max-width:1100px;margin:32px auto;padding:0 16px;color:#1f2937}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid #e5e7eb}td.n{text-align:right;white-space:nowrap}code{background:#f3f4f6;padding:0 4px;border-radius:3px}</style>',
+      '</head><body>',
+      '<h1>behavon-jspdfex · rendered examples</h1>',
+      '<p>Every example of <a href="https://github.com/behavon/jspdfex">behavon-jspdfex</a>, rendered in Node by <code>npm run examples:render</code> in English (<code>en/</code>) and Korean (<code>ko/</code>). Fonts: the jsDelivr Pretendard preset. Paper: A4 · pt · portrait unless the example sets its own paper. Node has no canvas, so the raster-SVG fallback is a 1×1 transparent PNG here; the playgrounds below rasterize as usual.</p>',
+      '<p>Try the examples in the browser: <a href="./playground/">playground</a> (example list, paper, theme, flags, heap bench, Worker render) · <a href="./react/">React + behavon</a> (React playground, Worker render and 50× bench).</p>',
+      '<p lang="ko">모든 예제를 Node에서 영문판(<code>en/</code>)과 한국어판(<code>ko/</code>)으로 렌더한 PDF입니다. 브라우저에서 직접 렌더해 보려면 위의 playground 또는 React + behavon 링크를 여세요.</p>',
+      '<table><thead><tr><th>id</th><th>lang</th><th>title</th><th>pages</th><th>size</th><th>diagnostics</th></tr></thead><tbody>',
+      ...htmlRows,
+      '</tbody></table>',
+      '</body></html>',
+      '',
+    ].join('\n'),
+  );
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

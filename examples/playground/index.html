@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>behavon-jspdfex playground</title>
+    <style>
+      /* webFonts: 'from-page' 데모용 @font-face — Showcase A는 이 규칙을 자동 추출해 PDF에 임베드한다 (jsDelivr는 CORS 허용) */
+      @font-face { font-family: 'Pretendard'; font-weight: 400; src: url('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff/Pretendard-Regular.woff') format('woff'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 500; src: url('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff/Pretendard-Medium.woff') format('woff'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 600; src: url('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff/Pretendard-SemiBold.woff') format('woff'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 700; src: url('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff/Pretendard-Bold.woff') format('woff'); }
+      :root { font-family: 'Pretendard', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #333; }
+      canvas.heap { width: 100%; height: 64px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; }
+      body { margin: 0; display: grid; grid-template-columns: 340px 1fr; height: 100vh; }
+      aside { padding: 20px; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; gap: 12px; background: #fafafa; overflow: auto; }
+      h1 { font-size: 18px; margin: 0; }
+      h2 { font-size: 12px; margin: 6px 0 0; color: #666; text-transform: uppercase; letter-spacing: 0.04em; }
+      label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #666; }
+      label.inline { flex-direction: row; align-items: center; gap: 6px; }
+      select, button, input[type='text'] { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; }
+      button.primary { background: #2e5dcc; border-color: #2e5dcc; color: #fff; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: wait; }
+      .row { display: flex; gap: 8px; }
+      .row > * { flex: 1; }
+      .flags { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+      p.desc { font-size: 12px; color: #666; margin: 0; line-height: 1.5; }
+      dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; margin: 0; }
+      dt { color: #666; } dd { margin: 0; font-variant-numeric: tabular-nums; }
+      pre.err { color: #e11d48; white-space: pre-wrap; font-size: 12px; margin: 0; }
+      ul.diag { list-style: none; margin: 0; padding: 0; font-size: 11px; display: flex; flex-direction: column; gap: 6px; }
+      ul.diag li { background: #fff1f2; border: 1px solid #fecdd3; border-radius: 6px; padding: 6px 8px; line-height: 1.45; word-break: break-all; }
+      ul.diag li b { color: #be123c; }
+      ul.diag li.ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+      iframe { border: 0; width: 100%; height: 100%; background: #525659; }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <h1>behavon-jspdfex playground</h1>
+      <div class="row">
+        <label>Example <select id="example"></select></label>
+        <label>Language <select id="lang"><option value="en">English</option><option value="ko">한국어</option></select></label>
+      </div>
+      <p class="desc" id="desc"></p>
+      <div class="row">
+        <label>Paper <select id="format"><option value="a4">A4</option><option value="letter">Letter</option></select></label>
+        <label>Unit <select id="unit"><option value="pt">pt</option><option value="mm">mm</option><option value="px">px</option></select></label>
+      </div>
+      <div class="row">
+        <label>Orientation <select id="orientation"><option value="portrait">portrait</option><option value="landscape">landscape</option></select></label>
+        <label>Theme <select id="theme"><option value="clean">clean</option><option value="report">report</option><option value="compact">compact</option></select></label>
+      </div>
+
+      <h2>Filters</h2>
+      <label>pages (e.g. 1, 2-3, 4+) <input type="text" id="pages" placeholder="all" /></label>
+      <div class="row">
+        <label>excludeTypes <select id="excludeTypes" multiple size="3"><option value="image">image</option><option value="svg">svg</option><option value="textfield">textfield</option><option value="checkbox">checkbox</option><option value="selectfield">selectfield</option><option value="custom">custom</option></select></label>
+        <label>hideMode <select id="hideMode"><option value="collapse">collapse</option><option value="placeholder">placeholder</option></select></label>
+      </div>
+
+      <h2>flags (off by default · 0 bytes)</h2>
+      <div class="flags" id="flags">
+        <label class="inline"><input type="checkbox" value="section" /> section</label>
+        <label class="inline"><input type="checkbox" value="slot" /> slot</label>
+        <label class="inline"><input type="checkbox" value="leaf" /> leaf</label>
+        <label class="inline"><input type="checkbox" value="print-guide" /> print-guide</label>
+        <label class="inline"><input type="checkbox" value="overflow" /> overflow</label>
+      </div>
+
+      <div class="row">
+        <button class="primary" id="render">Render</button>
+        <button id="measure">Measure only</button>
+        <button id="download">Download</button>
+      </div>
+      <h2>Showcase C bench</h2>
+      <div class="row">
+        <button id="bench">50× heap bench</button>
+        <button id="worker">Render in Worker</button>
+      </div>
+      <canvas class="heap" id="heapChart" width="300" height="64"></canvas>
+      <p class="desc" id="benchOut">Renders the selected example 50 times in a row and plots the JS heap sawtooth (Chromium performance.memory). "Render in Worker" builds in a module Worker and counts main-thread fps.</p>
+      <dl>
+        <dt>Pages</dt><dd id="pages-out">-</dd>
+        <dt>Size</dt><dd id="bytes">-</dd>
+        <dt>Elapsed</dt><dd id="elapsed">-</dd>
+        <dt>JS Heap</dt><dd id="heap">-</dd>
+        <dt>Fonts</dt><dd id="fonts">-</dd>
+      </dl>
+      <h2>Diagnostics</h2>
+      <ul class="diag" id="diag"></ul>
+      <pre class="err" id="error"></pre>
+    </aside>
+    <main><iframe id="preview" title="PDF preview"></iframe></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

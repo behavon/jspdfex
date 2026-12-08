@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "behavon-jspdfex",
+    "paths": {
+      "behavon-jspdfex": ["./src/index.ts"],
+      "behavon-jspdfex/jsx-runtime": ["./src/jsx-runtime.ts"],
+      "behavon-jspdfex/jsx-dev-runtime": ["./src/jsx-dev-runtime.ts"],
+      "behavon-jspdfex/woff2": ["./src/woff2.ts"],
+      "behavon-jspdfex/variable-font": ["./src/variable-font.ts"]
+    },
+    "noEmit": true
+  },
+  "include": ["src/**/*", "tests/**/*", "examples/**/*"],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
+}

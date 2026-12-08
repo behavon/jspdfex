@@ -1,0 +1,178 @@
+/**
+ * 폰트 검증기 · WOFF 1.0 언패커 · WebFontManager (네트워크 없이: 합성 WOFF + 로컬 TTF)
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import {
+  Document, Page, Text, Col, renderPdfToBytes, measurePdf,
+  detectFontFormat, unpackWoff, toTrueType, bytesToBinaryString,
+  WebFontManager, scanFontUsage, needsNonLatinFont, resolveWebFonts, presetKo,
+} from 'behavon-jspdfex';
+import { latin1 } from './helpers';
+
+const LOCAL_TTF = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-Regular.ttf';
+const LOCAL_SEMIBOLD = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-SemiBold.ttf';
+const hasLocal = existsSync(LOCAL_TTF);
+
+/** 합성 sfnt: 두 테이블(head 54B, glyf 7B)로 4바이트 정렬과 압축 분기를 모두 검사 */
+function syntheticTtf(): Uint8Array {
+  const tables = [
+    { tag: 'head', data: Uint8Array.from({ length: 54 }, (_, i) => i) },
+    { tag: 'glyf', data: Uint8Array.from({ length: 7 }, (_, i) => 200 + i) },
+  ];
+  const dirLen = 12 + 16 * tables.length;
+  let total = dirLen;
+  for (const t of tables) total += (t.data.length + 3) & ~3;
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x00010000);
+  dv.setUint16(4, tables.length);
+  dv.setUint16(6, 32);
+  dv.setUint16(8, 1);
+  dv.setUint16(10, 0);
+  let off = dirLen;
+  tables.forEach((t, i) => {
+    const d = 12 + i * 16;
+    for (let k = 0; k < 4; k++) out[d + k] = t.tag.charCodeAt(k);
+    dv.setUint32(d + 4, 0x11111111 * (i + 1));
+    dv.setUint32(d + 8, off);
+    dv.setUint32(d + 12, t.data.length);
+    out.set(t.data, off);
+    off += (t.data.length + 3) & ~3;
+  });
+  return out;
+}
+
+/** 위 sfnt를 WOFF 1.0으로 포장 (head는 deflate 압축, glyf는 압축이 더 커서 원본 저장) */
+function wrapWoff(ttf: Uint8Array): Uint8Array {
+  const dv = new DataView(ttf.buffer);
+  const n = dv.getUint16(4);
+  const entries: Array<{ tag: number; checksum: number; orig: Uint8Array; stored: Uint8Array }> = [];
+  for (let i = 0; i < n; i++) {
+    const d = 12 + i * 16;
+    const orig = ttf.subarray(dv.getUint32(d + 8), dv.getUint32(d + 8) + dv.getUint32(d + 12));
+    const comp = new Uint8Array(deflateSync(orig));
+    entries.push({ tag: dv.getUint32(d), checksum: dv.getUint32(d + 4), orig, stored: comp.length < orig.length ? comp : orig });
+  }
+  let total = 44 + 20 * n;
+  for (const e of entries) total += (e.stored.length + 3) & ~3;
+  const out = new Uint8Array(total);
+  const odv = new DataView(out.buffer);
+  out.set([0x77, 0x4f, 0x46, 0x46], 0); // wOFF
+  odv.setUint32(4, 0x00010000);
+  odv.setUint32(8, total);
+  odv.setUint16(12, n);
+  odv.setUint32(16, ttf.length);
+  let off = 44 + 20 * n;
+  entries.forEach((e, i) => {
+    const d = 44 + i * 20;
+    odv.setUint32(d, e.tag);
+    odv.setUint32(d + 4, off);
+    odv.setUint32(d + 8, e.stored.length);
+    odv.setUint32(d + 12, e.orig.length);
+    odv.setUint32(d + 16, e.checksum);
+    out.set(e.stored, off);
+    off += (e.stored.length + 3) & ~3;
+  });
+  return out;
+}
+
+describe('font-validator', () => {
+  it('매직 바이트로 형식을 판별한다', () => {
+    expect(detectFontFormat(syntheticTtf())).toBe('ttf');
+    expect(detectFontFormat(wrapWoff(syntheticTtf()))).toBe('woff');
+    expect(detectFontFormat(new TextEncoder().encode('wOF2........'))).toBe('woff2');
+    expect(detectFontFormat(new TextEncoder().encode('OTTO........'))).toBe('otf-cff');
+    expect(detectFontFormat(new Uint8Array(3))).toBe('unknown');
+  });
+
+  it('WOFF 1.0 → TTF 라운드트립이 바이트 단위로 같다', async () => {
+    const ttf = syntheticTtf();
+    const woff = wrapWoff(ttf);
+    expect(woff.length).not.toBe(ttf.length);
+    const back = await unpackWoff(woff);
+    expect(Array.from(back)).toEqual(Array.from(ttf));
+    expect(Array.from(await toTrueType(woff))).toEqual(Array.from(ttf));
+  });
+
+  it('woff2 · OTTO · 알 수 없는 형식은 이유를 밝히며 거부한다', async () => {
+    await expect(toTrueType(new TextEncoder().encode('wOF2........'))).rejects.toThrow(/woff2/);
+    await expect(toTrueType(new TextEncoder().encode('OTTO........'))).rejects.toThrow(/CFF/);
+    await expect(toTrueType(new Uint8Array(20))).rejects.toThrow(/unknown font format/);
+  });
+
+  it('bytesToBinaryString은 latin1 1:1 매핑이며 TTF 서명으로 시작한다', () => {
+    const s = bytesToBinaryString(syntheticTtf());
+    expect(s.startsWith('\x00\x01\x00\x00')).toBe(true);
+    expect(s.length).toBe(syntheticTtf().length);
+  });
+});
+
+describe('폰트 스캔 · 프리셋 결정', () => {
+  it('Latin만 있으면 프리셋 없음, 한글이 있으면 자동 프리셋', () => {
+    const latin = Document({}, Page({}, Text('Hello')));
+    const ko = Document({}, Page({}, Text('안녕')));
+    expect(needsNonLatinFont(latin)).toBe(false);
+    expect(needsNonLatinFont(ko)).toBe(true);
+    expect(resolveWebFonts(undefined, latin)).toEqual({ config: null, presetApplied: false });
+    expect(resolveWebFonts(undefined, ko)).toEqual({ config: presetKo, presetApplied: true });
+    expect(resolveWebFonts(false, ko).config).toBeNull();
+    expect(() => resolveWebFonts('from-page', ko)).toThrow(/needs a DOM/); // Node에는 document가 없다
+  });
+
+  it('scanFontUsage는 쓰인 (패밀리, 스타일)만 모은다', () => {
+    const tree = Document({}, Page({}, Text({ bold: true }, 'a'), Text({ semibold: true, font: 'Other' }, 'b'), Text('c'), Col({ hidden: true }, Text({ italic: true }, 'd'))));
+    const usage = [...scanFontUsage(tree, 'Pretendard').values()];
+    expect(usage).toContainEqual({ family: 'Pretendard', style: 'bold' });
+    expect(usage).toContainEqual({ family: 'Other', style: 'semibold' });
+    expect(usage).toContainEqual({ family: 'Pretendard', style: 'normal' });
+  });
+});
+
+describe('WebFontManager (바이트 소스, 네트워크 없음)', () => {
+  it('없는 스타일은 가까운 웨이트로 폴백하고 같은 바이트는 한 번만 변환한다', async () => {
+    const mgr = new WebFontManager();
+    const ttf = syntheticTtf();
+    const fonts = await mgr.load({ families: { Syn: { normal: ttf, bold: wrapWoff(ttf) } } }, [
+      { family: 'Syn', style: 'normal' },
+      { family: 'Syn', style: 'semibold' },
+      { family: 'Syn', style: 'bold' },
+      { family: 'Missing', style: 'normal' },
+    ]);
+    const keys = fonts.map((f) => `${f.family}::${f.style}`).sort();
+    expect(keys).toEqual(['Syn::bold', 'Syn::normal']);
+    expect(fonts.find((f) => f.style === 'bold')?.bytes.length).toBe(ttf.length);
+    mgr.dispose();
+  });
+});
+
+describe.skipIf(!hasLocal)('WebFontManager + jsPDF (로컬 Pretendard)', () => {
+  const regular = () => new Uint8Array(readFileSync(LOCAL_TTF));
+  const semibold = () => new Uint8Array(readFileSync(LOCAL_SEMIBOLD));
+
+  it('한글 Text가 /FontFile2 임베딩으로 출력되고 폭이 0보다 크다', async () => {
+    const tree = Document({}, Page({ p: 0 }, Text({ size: 20 }, '안녕하세요 behavon-jspdfex'), Text({ semibold: true }, '세미볼드')));
+    const bytes = await renderPdfToBytes(tree, {
+      webFonts: { families: { Pretendard: { normal: regular(), semibold: semibold() } } },
+      theme: undefined,
+    });
+    const text = latin1(bytes);
+    expect(text).toContain('/FontFile2');
+    expect(text).toMatch(/\/BaseFont \/Pretendard/);
+    // 두 웨이트가 모두 임베딩된다
+    expect((text.match(/\/FontFile2/g) ?? []).length).toBe(2);
+  });
+
+  it('measurePdf는 측정 전용 인스턴스를 재사용해 두 번째 호출이 빠르다', async () => {
+    const cfg = { webFonts: { families: { Pretendard: regular() } } };
+    const tree = Document({}, Page({ p: 0 }, Col({ h: 10 }, Text({ size: 30, w: 300 }, '긴 한글 문장이 여러 줄로 감싸져 높이를 넘깁니다 긴 한글 문장이 여러 줄로 감싸져 높이를 넘깁니다'))));
+    const first = await measurePdf(tree, { ...cfg, onOverflow: () => {} });
+    const t0 = performance.now();
+    const second = await measurePdf(tree, { ...cfg, onOverflow: () => {} });
+    const ms = performance.now() - t0;
+    expect(second.diagnostics).toEqual(first.diagnostics);
+    expect(first.diagnostics[0]?.measuredSize).toBeGreaterThan(10);
+    expect(ms).toBeLessThan(200);
+  });
+});

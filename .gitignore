@@ -1,0 +1,22 @@
+# dependencies · build
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+examples/playground/dist/
+examples/react-behavon/dist/
+
+# generated outputs (recreate with `npm run examples:render`)
+examples/output/
+
+# not part of the distribution: archived drafts, plan docs, original sample documents
+legacy/
+plan/
+
+# local tooling · OS
+.claude/
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,70 @@
+# behavon-jspdfex v1 — 1-page rules for AI coding agents
+
+behavon-jspdfex is a declarative layout engine on top of jsPDF 4.x. You describe a document as a tree of pure-data nodes
+(functional DSL in .ts, or Zero-React JSX in .tsx) and `renderPdf` compiles it to a vector PDF in the browser,
+in a Web Worker, or in Node (SSR). Design coordinates are virtual px on a 1200px-wide artboard (`designWidth`)
+and scale to the chosen paper (`paper: { format: 'a4' | 'letter', unit: 'pt' | 'mm' | 'px', orientation }`).
+
+## Setup
+- `npm i behavon-jspdfex jspdf` (jspdf is a peer dependency). ESM only.
+- JSX: either `tsconfig` `"jsx": "react-jsx", "jsxImportSource": "behavon-jspdfex"` or per-file `/** @jsxImportSource behavon-jspdfex */`.
+  JSX children must be PdfNode or string. No hooks, no state: components are plain functions returning nodes.
+- DSL (no JSX): `Col({ gap: 8 }, Text({ size: 14 }, 'hello'))` — first arg props, rest children. 100% equivalent to JSX.
+
+## Entry points
+- `renderPdf(tree, config) → { blob, pageCount, totalPages, diagnostics, hasOverflow }`
+- `renderPdfToBytes(tree, config) → Uint8Array` (Worker/Node), `downloadPdf(tree, 'file.pdf', config)`
+- `measurePdf(tree, config)` dry run: page count + diagnostics, no bytes, fonts not re-parsed.
+- Config: `paper`, `designWidth` (1200), `theme` (`cleanTheme | reportTheme | compactTheme | createTheme({...})`),
+  `webFonts`, `flags` + `flagStyles` (debug layers, paint pass only), `pages` (output page filter: `1`, `'2-3'`, `'4+'`),
+  `includeTags`, `excludeTags`, `excludeTypes`, `filterNode`, `hideMode`, `onOverflow`, `strictLayout`, `svgAdapter`,
+  `imageCompression`, `security`, `xmpMetadata`.
+
+## Node vocabulary (props are all optional unless noted)
+- Root: `<Document title author subject>`; children only `<Page>` or `<Flow>`.
+- `<Page p bg gap paper orientation designWidth>` fixed page. Children stack vertically.
+- `<Flow margin gap sectionTitle header={(info) => node} footer watermark cols colGap fill="balance">` auto-paginated
+  stream. `info = { page, totalPages, flowPage, sectionTitle }` (known before paint: no rewind needed).
+  Inside Flow: `<Section bookmark id gap>` (default split), `<PageBreak sectionTitle>`, `<TableOfContents>` (use on a Page before the Flow).
+- Boxes: `<Col>` `<Row>` with `gap p px py pt pb pl pr w h flex justify="start|center|end|between" align="start|center|end|stretch|baseline"
+  bg="#RRGGBB|token|token/alpha|linear-gradient(...)" border="1 solid border" borderTop/Bottom radius wrap divider
+  breakPolicy="split|keepTogether|avoidBreakAfter" boxBreak="slice|clone"`. Margins do not exist: wrap in a Col with padding.
+- `<Grid cols={8} | cols="repeat(3, 1fr) 80" gap colGap rowGap colDivider rowDivider>` children fill cells in order.
+- `<ZBox>` stacks children on top of each other; `<Anchor align="top-right" offsetX offsetY>` positions inside ZBox (9 anchor points: top|center|bottom × left|center|right).
+- `<Text size bold semibold weight="normal|medium|semibold|bold|number" italic color align="left|center|right|justify" valign lineHeight maxLines ellipsis underline link font w flex>`
+  (no `letterSpacing`, no `medium` boolean: use `weight="medium"`).
+  Children: strings and nested `<Text>` spans (rich text). Tagged template: `t\`total ${t.bold()('42')} ${t.color('good')('ok')}\``.
+  `<Footnote>` inside Text → superscript number, note rendered at the bottom of the page it lands on (Flow or fixed Page).
+- `<Table data columns autoPageBreak repeatHeader zebra minRowH headerH headerBg headerColor headerSize headerDivider rowDivider colDivider footerBg border radius afterRender>`
+  (the footer row comes from the columns' `footer` entries; there is no `footer` prop on Table).
+  column: `{ header, field, w: number|'auto'|'1fr', align, size, bold, color: string|(v)=>token, bg, format: (v)=>string, cell: (row)=>node, footer: (rows)=>string, maxLines }`.
+  `<Column>` JSX children are equivalent to `columns`. Row height is measured per cell (2-stage).
+- Micro charts (pure vector): `<Sparkline data h w stroke fill band min max>`, `<ProgressBar segments=[{value,color,label}] total h radius showLabels>`.
+- Media: `<Image src={Uint8Array|dataURL} w h alias>` (no `fit`; http(s) URLs are not fetched: fetch the bytes yourself), `<Svg src={markup} w h mode="auto|vector|raster">` (auto = vector unless
+  filters/images/masks present), `<Custom w h paint={(doc, rect, ctx) => ...}>` for raw jsPDF drawing.
+- Forms: `<TextField>` `<CheckBox>` `<SelectField>`. Multi-column prose: `<MultiCol cols>`.
+- Color tokens: `primary good caution danger muted text surface border inverse`; alpha with `token/20`.
+
+## Fonts (Korean etc.)
+- Omit `webFonts`: if the tree contains non-Latin text the OFL Pretendard preset (.woff from jsDelivr) loads automatically.
+- `webFonts: 'from-page'`: reuse the page's own `@font-face` (unicode-range chunks picked by the characters you use; same-origin or
+  CORS stylesheets only; TrueType/.woff/.woff2 sources; browser main thread only).
+- `webFonts: { families: { Inter: { normal: url, bold: url }, Pretendard: '/fonts/PretendardVariable.ttf' } }`
+  A single URL that is a variable font gets the used weights instanced (light 300 / normal 400 / medium 500 / semibold 600 / bold 700,
+  only the ones the tree uses) when `import 'behavon-jspdfex/variable-font'` is present. A single static file registers the normal weight only;
+  bold text then falls back to it (pass `{ normal, bold }` for real bold).
+- `.woff2` sources need `import 'behavon-jspdfex/woff2'` (Node: automatic Brotli via node:zlib; browser: `installWoff2({ decodeBrotli })`).
+- Glyph fallback between families is automatic (cmap run splitter). CFF/.otf fonts are rejected (jsPDF limitation).
+- `disposeFontCache()` frees font bytes kept for reuse across renders.
+
+## Diagnostics
+- Overflows never throw; they are returned in `diagnostics` (`BOX_VERTICAL_OVERFLOW`, `HORIZONTAL_OVERFLOW`, `UNBREAKABLE_OVERFLOW`, …)
+  with `page`, `overflowPx`, `nodePath` and the JSX source location. `flags: ['overflow']` paints a red 2px border, a 10% red fill and a label badge on every overflowing node; `['section','slot','leaf']` paint wireframes.
+  Flags are applied in the paint pass only, so they have no effect in `measurePdf`.
+
+## Recipes
+- KPI card: `<Col flex={1} p={16} border="1 solid border" radius={10} gap={8}><Text size={11} color="muted">p95</Text><Text size={26} bold>142 ms</Text><Sparkline data={trend} h={34}/></Col>`
+- Report = `<Document><Page …cover/TOC…/><Flow header footer watermark><Section bookmark>…</Section><Table autoPageBreak …/></Flow></Document>`
+- Put large tables and cards directly under `<Flow>` (not inside a keepTogether box) so they can split across pages.
+- JSON templates: nodes are plain `{ type, props, children }` objects; `JSON.parse` output renders as-is (no functions in props).
+- Worker: build the tree inside the worker and `postMessage(bytes, [bytes.buffer])`; use `'preset-ko'` or an explicit config instead of `'from-page'`.
