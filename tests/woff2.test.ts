@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { Document, Page, Text, renderPdfToBytes, toTrueType, detectFontFormat, isVariableFont, hasSfntTable } from 'behavon-jspdfex';
 import { unpackWoff2, installWoff2 } from 'behavon-jspdfex/woff2';
 import { latin1 } from './helpers';
+import { inBrowser } from './isolated';
 
 const fx = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 const TTF = fx('pretendard-sub.ttf');
@@ -153,9 +154,13 @@ describe('unpackWoff2', () => {
     expect(sum).toBe(0xb1b0afba);
   });
 
-  it('Node 기본 Brotli(node:zlib)로도 복원된다', async () => {
+  it.skipIf(inBrowser)('Node 기본 Brotli(node:zlib)로도 복원된다', async () => {
     const ttf = await unpackWoff2(fx('pretendard-sub-hmtx.woff2'));
     expect(glyphs(tables(ttf)).length).toBe(114);
+  });
+
+  it.runIf(inBrowser)('브라우저: decodeBrotli를 주입하지 않으면 주입하라는 오류로 거부한다 (docs/ko/27)', async () => {
+    await expect(unpackWoff2(fx('pretendard-sub-hmtx.woff2'))).rejects.toThrow(/no Brotli decoder in this runtime\. Pass installWoff2\(\{ decodeBrotli \}\)/);
   });
 
   it('서명이 아니거나 ttcf면 명확한 오류', async () => {

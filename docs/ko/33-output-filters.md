@@ -60,7 +60,7 @@ await downloadPdf(<Report />, 'summary-customer.pdf', { excludeTags: ['internal'
 
 6. **노드 타입 전체를 뺍니다.** `excludeTypes: ['image', 'svg']`는 그 타입의 모든 노드를 제거합니다. 예를 들어 글자만 있는 가벼운 초안을 만들 때 씁니다. 타입 이름은 소문자 노드 이름입니다: `image`, `svg`, `table`, `sparkline` 등.
 
-7. **일부 페이지만 출력합니다.** `pages: [1, '3-5', '9+']`는 출력 페이지 1, 3~5, 9부터 끝까지를 남깁니다. 페이지는 `Flow`가 내용을 나눈 뒤에 세므로 뷰어에서 보이는 번호와 같습니다. `page / totalPages`를 보여 주는 머리글은 전체 문서의 번호를 유지합니다. 맞는 페이지가 없으면 렌더링이 오류를 던집니다.
+7. **일부 페이지만 출력합니다.** `pages: [1, '3-5', '9+']`는 출력 페이지 1, 3~5, 9부터 끝까지를 남깁니다. 페이지는 `Flow`가 내용을 나눈 뒤에 세므로 뷰어에서 보이는 번호와 같습니다. `page / totalPages`를 보여 주는 머리글은 전체 문서의 번호를 유지합니다. 맞는 페이지가 없으면 렌더링과 `measurePdf` 모두 오류를 던집니다.
 
    ```tsx
    await renderPdfToBytes(<Report />, { pages: ['4+'] });     // 부록만
@@ -91,6 +91,7 @@ await downloadPdf(<Report />, 'summary-customer.pdf', { excludeTags: ['internal'
 ## 자주 하는 실수
 
 - **렌더링이 `<Document> needs at least one <Page> or <Flow>`를 던집니다.** 필터가 모든 페이지를 제거했습니다. 예를 들어 `includeTags` 목록이 `Page`의 태그와 맞지 않을 때입니다. 페이지에는 태그를 붙이지 않거나 그 태그를 목록에 넣으세요.
+- **렌더링이나 `measurePdf`가 `the document produced no page`를 던집니다.** 레이아웃 결과 페이지가 하나도 없습니다. 내용이 없는 `Flow`, `PageBreak`만 든 `Flow`, 필터가 자식을 모두 뺀 `Flow`일 때입니다. 필터를 거친 뒤에도 `Flow`의 자식이 하나 이상 남게 하세요.
 - **`pages: [2]`가 출력 2페이지가 아니라 내가 쓴 둘째 `Page`를 출력합니다.** 출력 2페이지를 출력합니다. 앞의 `Flow`가 여러 페이지를 만들었을 수 있습니다. 뷰어에 보이는 대로 페이지를 세세요.
 - **두 페이지만 출력했는데 머리글이 여전히 `2 / 10`입니다.** 의도된 동작입니다. `pages`는 레이아웃 뒤에 실행되고 전체 문서의 번호가 유지됩니다.
 - **placeholder가 표 안에 빈 구멍을 남깁니다.** 그것이 `placeholder`의 동작입니다. 표 행처럼 닫혀야 하는 내용에는 `collapse`를 쓰세요.

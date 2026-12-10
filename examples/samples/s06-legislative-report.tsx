@@ -31,7 +31,7 @@ const KO = {
     done: '2026년 11월 20일',
     deptLabel: '담당 부서:',
     dept: 'LRS 4: 경제·산업, 공정거래, 정보통신 및 디지털 정책',
-    disclaimer: '국회 입법연구서비스는 국회의원의 의정 활동을 지원합니다. 작성물은 국회의 공식 견해를 담지 않으며, 작성 당시의 사실관계와 전문적 분석을 반영합니다. 작성자는 소속 부서장과 함께 전문적 책임을 집니다. 작성물은 의뢰한 의원이나 위원회의 특정 질의에 답하기 위해 준비되므로 보고 시점의 정보만을 담으며, 의뢰 범위 밖의 쟁점은 다루지 않을 수 있습니다. 작성물의 외부 공개는 작성 부서와 협의한 뒤 출처를 밝히는 조건으로만 허용됩니다. 작성물 안의 외부 자료 인용은 그 자료의 저작권 조건을 따릅니다. 이 문서는 가상의 예제이며 실제 기관 문서가 아닙니다.',
+    disclaimer: '이 현황보고는 국회의원 한 명의 의뢰를 받아 작성되었으며 그 의뢰에만 답합니다. 위에 적은 완료일까지 관보와 의회 기록에 공개된 법률과 법안을 다루며, 그 뒤의 개정·판결·집행 결정은 담지 않습니다. 다른 기관의 수치는 그 기관이 공개한 그대로 옮겼고 다시 계산하지 않았습니다. 법역마다 비슷한 개념을 다른 용어로 부르면 각 법역의 용어를 그대로 쓰고 각주에서 풀이합니다. 이 보고를 인용할 때는 문서 번호와 완료일을 함께 적어 주십시오. 내용을 고친 판은 새 번호로 나올 수 있기 때문입니다. 내용에 관한 질문은 위의 담당 부서로 보내 주십시오. 이 문서는 가상의 예제이며 실제 기관 문서가 아닙니다.',
   },
   toc: '목차',
   s1: {
@@ -97,7 +97,7 @@ const EN: typeof KO = {
     done: '20 November 2026',
     deptLabel: 'Responsible section:',
     dept: 'LRS 4: Economy and Industry, Fair Trade, ICT and Digital Policy',
-    disclaimer: 'The National Assembly Legislative Research Service supports Members of the National Assembly in their parliamentary work. Its papers do not represent the official view of the National Assembly; they reflect the facts and professional analysis available at the time of writing. The authors bear professional responsibility together with the head of their section. Because a paper is prepared to answer a specific question from the requesting Member or committee, it contains only the information available at the time of reporting and may not address issues outside the scope of the request. External release of a paper is permitted only after consultation with the authoring section and on condition that the source is acknowledged. Quotations of external material within a paper are subject to the copyright terms of that material. This document is a fictional example and not an actual institutional document.',
+    disclaimer: "This status report was written at the request of one Member of the National Assembly and answers that request only. It covers laws and bills as published in official gazettes and parliamentary records up to the completion date above; later amendments, court rulings and enforcement decisions are not included. Figures taken from other bodies are given as those bodies published them and have not been recalculated. Where jurisdictions use different terms for similar ideas, the report keeps each jurisdiction's own term and explains it in a footnote. Anyone quoting the report should give its document number and completion date, because a revised version may appear under a new number. Questions about the content can be sent to the responsible section named above. This document is a fictional example and not an actual institutional document.",
   },
   toc: 'Contents',
   s1: {
@@ -313,8 +313,8 @@ function build(v: PaperVariant, lang: Lang) {
               { header: s.s5.th.jurisdiction, field: 'jurisdiction', w: 84, size: 10.5, bold: true },
               { header: s.s5.th.law, field: 'law', w: '1fr', size: 10.5 },
               { header: s.s5.th.since, field: 'since', w: 68, size: 10.5, align: 'center' },
-              { header: s.s5.th.scope, field: 'scope', w: 190, size: 10.5 },
-              { header: s.s5.th.review, field: 'review', w: 96, size: 10.5 },
+              { header: s.s5.th.scope, field: 'scope', w: 182, size: 10.5 },
+              { header: s.s5.th.review, field: 'review', w: 104, size: 10.5 },
             ]}
           />
           <Text size={9.5} color="muted">{s.s5.caption}</Text>

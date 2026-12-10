@@ -20,3 +20,6 @@ plan/
 *.log
 .DS_Store
 Thumbs.db
+
+# local verification output (scripts/browser-app-check.mjs, tests/browser/run.mjs)
+.check/

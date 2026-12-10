@@ -60,7 +60,7 @@ The first PDF has the red note between the two sentences. In the second PDF the 
 
 6. **Drop a whole node type.** `excludeTypes: ['image', 'svg']` removes every node of those types, for example to make a small text-only draft. Type names are the lower-case node names: `image`, `svg`, `table`, `sparkline`, and so on.
 
-7. **Print only some pages.** `pages: [1, '3-5', '9+']` keeps output page 1, pages 3 to 5, and page 9 to the end. Pages are counted after `Flow` has split the content, so they are the numbers you see in the viewer. Headers that show `page / totalPages` keep the full document's numbers. When no page matches, the render throws.
+7. **Print only some pages.** `pages: [1, '3-5', '9+']` keeps output page 1, pages 3 to 5, and page 9 to the end. Pages are counted after `Flow` has split the content, so they are the numbers you see in the viewer. Headers that show `page / totalPages` keep the full document's numbers. When no page matches, rendering and `measurePdf` both throw.
 
    ```tsx
    await renderPdfToBytes(<Report />, { pages: ['4+'] });     // appendix only
@@ -91,6 +91,7 @@ Render options:
 ## Common mistakes
 
 - **The render throws `<Document> needs at least one <Page> or <Flow>`.** Your filter removed every page, for example an `includeTags` list that does not match the tag on the `Page`. Keep pages untagged, or include their tag.
+- **Rendering or `measurePdf` throws `the document produced no page`.** The layout produced no page at all: a `Flow` with no content, a `Flow` holding only `PageBreak`s, or a `Flow` whose children a filter removed. Make sure at least one child of the `Flow` stays after filtering.
 - **`pages: [2]` prints the second `Page` I wrote, not the second output page.** It prints output page 2. A `Flow` before it may have produced several pages. Count pages as the viewer shows them.
 - **The header still says `2 / 10` although I printed only two pages.** By design: `pages` runs after layout and the numbers of the full document are kept.
 - **A placeholder leaves a blank hole in a table.** That is what `placeholder` does. Use `collapse` for table rows and other content that should close up.

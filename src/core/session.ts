@@ -19,6 +19,7 @@ import { BrowserSvgAdapter } from '../adapters/svg-browser.js';
 import { fontManager, resolveWebFonts, scanFontUsage, PRESET_KO_FAMILY, type LoadedFont, type WebFontsOption } from '../fonts/web-font-manager.js';
 import { DEFAULT_SVG_PIXEL_RATIO, isSvgNode, svgNeedsRaster } from '../nodes/media.js';
 import type { DocumentProps, FlowProps, PageStampInfo } from '../nodes/document.js';
+import { fieldFontsReady, startFieldFontDeflate, warmFieldFontWorker } from '../nodes/form.js';
 import '../nodes/index.js';
 import {
   createDocumentState, measureNode, paintNode, paintNodeSlice,
@@ -103,7 +104,7 @@ function baseOptions(config: RenderPdfConfig): jsPDFOptions {
   const base: jsPDFOptions =
     typeof paper === 'string' || Array.isArray(paper)
       ? { unit: 'pt', format: paper, orientation, putOnlyUsedFonts: true, compress: true }
-      : { unit: 'pt', putOnlyUsedFonts: true, compress: true, ...paper };
+      : { unit: 'pt', orientation, putOnlyUsedFonts: true, compress: true, ...paper }; // paper.orientation이 있으면 그것이 이긴다
   if (security) {
     base.encryption = {
       userPassword: security.userPassword ?? '',
@@ -372,6 +373,14 @@ function selectPages(pages: LaidPage[], config: RenderPdfConfig): LaidPage[] {
   return pages.filter((p) => pageMatches(config.pages as NonNullable<FilterConfig['pages']>, p.number));
 }
 
+/** 출력할 페이지를 고른다. 0장이면 render·measurePdf 모두 같은 메시지로 throw한다. */
+function selectOutputPages(laid: LaidPage[], config: RenderPdfConfig): LaidPage[] {
+  if (laid.length === 0) throw new Error('behavon-jspdfex: the document produced no page');
+  const selected = selectPages(laid, config);
+  if (selected.length === 0) throw new Error('behavon-jspdfex: `pages` filter selected no page');
+  return selected;
+}
+
 // ---------------------------------------------------------------------------
 // Paint 패스
 // ---------------------------------------------------------------------------
@@ -380,7 +389,13 @@ function paintStamp(builder: ((info: PageStampInfo) => PdfNode | null) | undefin
   if (!builder || !rect) return;
   const node = builder(info);
   if (!node) return;
-  measureNode(node, ctx, { maxW: rect.w, maxH: rect.h, stretchW: true });
+  // 빌더가 호출마다 새 노드를 만들므로 (노드, 코드) 중복 제거가 안 된다. 레이아웃 패스에서 이미 보고했으니 여기선 세지 않는다.
+  ctx.diagnostics.muted = true;
+  try {
+    measureNode(node, ctx, { maxW: rect.w, maxH: rect.h, stretchW: true });
+  } finally {
+    ctx.diagnostics.muted = false;
+  }
   paintNode(node, ctx, rect);
 }
 
@@ -405,7 +420,12 @@ function paintPage(page: LaidPage): void {
   paintWatermark(page);
   for (const it of page.items) {
     if (it.slice) paintNodeSlice(it.node, ctx, it.rect, it.slice);
-    else paintNode(it.node, ctx, it.rect);
+    else {
+      // 비균등 단(cols="2fr 1fr"): 블록은 첫 단 폭으로 측정됐으므로 다른 폭의 단에 놓였으면 그 폭으로 재측정한다 (MultiCol과 같은 규칙, 문서 07)
+      const cached = ctx.layoutCache.get(it.node);
+      if (cached && Math.abs(cached.size.w - it.rect.w) > 0.01) measureNode(it.node, ctx, { maxW: it.rect.w, maxH: Number.POSITIVE_INFINITY, stretchW: true });
+      paintNode(it.node, ctx, it.rect);
+    }
   }
   for (const d of page.colDividers) ctx.drawLine(d.x, d.y1, d.x, d.y2, d.spec);
   if (page.footnotes && page.footnoteRect) {
@@ -488,11 +508,13 @@ function makeShared(prepared: Prepared, config: RenderPdfConfig, rasterCache: Ma
 }
 
 async function compile(input: PdfNode, config: RenderPdfConfig): Promise<Compiled> {
+  warmFieldFontWorker(input);
   const prepared = await prepare(input, config);
   const { tree, fonts } = prepared;
   const { cache, adapter } = await prePassRasterizeSvgs(tree, config);
   const doc = createDoc(config);
   try {
+    await startFieldFontDeflate(doc, tree, fonts, prepared.fallbackFamilies, prepared.defaultFontFamily);
     fontManager.install(doc, fonts);
     applyDocumentProps(doc, tree.props as DocumentProps);
     if (config.xmpMetadata) doc.addMetadata(config.xmpMetadata);
@@ -502,8 +524,7 @@ async function compile(input: PdfNode, config: RenderPdfConfig): Promise<Compile
     // Pass 1: 레이아웃 (전 페이지 측정 · 분할 · 번호 확정)
     const laid = layoutDocument(tree, env);
     const diagnostics = finishDiagnostics(config, shared.diagnostics);
-    const selected = selectPages(laid, config);
-    if (selected.length === 0) throw new Error('behavon-jspdfex: `pages` filter selected no page');
+    const selected = selectOutputPages(laid, config);
 
     // Pass 2: Layered Paint. 출력 페이지 번호(1..n) ↔ 논리 페이지 번호 대응표
     const pageNo = new Map<number, number>();
@@ -525,6 +546,7 @@ async function compile(input: PdfNode, config: RenderPdfConfig): Promise<Compile
     emitOutline(doc, shared.docState, pageNo);
     emitLinks(doc, shared.docState, (n) => ctxByPage.get(n), pageNo);
 
+    await fieldFontsReady(doc);
     const bytes = new Uint8Array(doc.output('arraybuffer'));
     return { pageCount: selected.length, totalPages: laid.length, diagnostics, hasOverflow: diagnostics.length > 0, bytes };
   } finally {
@@ -544,7 +566,7 @@ export async function measurePdf(input: PdfNode, config: RenderPdfConfig = {}): 
   const shared = makeShared(prepared, config, new Map(), true);
   const laid = layoutDocument(prepared.tree, makeEnv(doc, shared));
   const diagnostics = finishDiagnostics(config, shared.diagnostics);
-  return { pageCount: selectPages(laid, config).length, totalPages: laid.length, diagnostics, hasOverflow: diagnostics.length > 0 };
+  return { pageCount: selectOutputPages(laid, config).length, totalPages: laid.length, diagnostics, hasOverflow: diagnostics.length > 0 };
 }
 
 export async function renderPdfToBytes(tree: PdfNode, config: RenderPdfConfig = {}): Promise<Uint8Array> {

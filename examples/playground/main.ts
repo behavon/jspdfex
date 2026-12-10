@@ -122,6 +122,8 @@ async function run(action: 'render' | 'measure' | 'download') {
     if (action === 'download') {
       const { pageCount, diagnostics } = await downloadPdf(tree, `${ex.id}.${lang()}.pdf`, config);
       $('pages-out').textContent = String(pageCount);
+      // downloadPdf는 크기를 돌려주지 않는다. 앞 동작(render·measure)의 Size 값이 남지 않게 비운다.
+      $('bytes').textContent = '-';
       showDiagnostics(diagnostics);
     } else if (action === 'measure') {
       const { pageCount, diagnostics } = await measurePdf(tree, config);
@@ -141,6 +143,9 @@ async function run(action: 'render' | 'measure' | 'download') {
     $('heap').textContent = heap();
     $('fonts').textContent = fontManager.loadedKeys.length > 0 ? fontManager.loadedKeys.join(', ') : 'standard fonts only';
   } catch (err) {
+    // 실패한 렌더의 결과 칸에 직전 렌더 값이 남지 않게 비운다 (React playground와 같은 표시)
+    for (const id of ['pages-out', 'bytes', 'elapsed', 'fonts']) $(id).textContent = '-';
+    $<HTMLUListElement>('diag').replaceChildren();
     $('error').textContent = err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err);
   } finally {
     renderBtn.disabled = measureBtn.disabled = downloadBtn.disabled = false;
@@ -255,6 +260,7 @@ function renderInWorker() {
       $('elapsed').textContent = `${e.data.elapsedMs.toFixed(0)} ms (worker)`;
       benchOut.textContent = `Worker done · ${e.data.pageCount}p · worker ${e.data.elapsedMs.toFixed(0)} ms · main thread ${fps.toFixed(0)} fps, frames over 20 ms ${longFrames}/${frames} · diagnostics ${e.data.diagnostics}`;
     } else {
+      for (const id of ['pages-out', 'bytes', 'elapsed']) $(id).textContent = '-';
       benchOut.textContent = `Worker error: ${e.data.error}`;
     }
     benchBtn.disabled = workerBtn.disabled = false;

@@ -61,7 +61,7 @@ await downloadPdf(<Sheet />, 'sizes.pdf');
 
 ## 옵션
 
-상자(`Col`, `Row`, `ZBox`, `MultiCol`)의 크기·간격 속성(`Grid`는 `flex`를 빼고 모두, `Page`는 `gap`과 안쪽 여백만 가집니다):
+상자(`Col`, `Row`, `ZBox`, `MultiCol`)의 크기·간격 속성(`Grid`는 모두 가지되 Grid 자식의 `flex`는 무시하고, `Page`는 `gap`과 안쪽 여백만 가집니다):
 
 | 속성 | 타입 | 기본값 | 하는 일 |
 | --- | --- | --- | --- |

@@ -99,7 +99,9 @@ export function fillColumn(blocks: readonly FlowBlock[], start: Cursor, avail: n
       stoppedAtBand = true;
       break;
     }
-    const remaining = avail - y - gapBefore();
+    // 간격은 반복마다 한 번만 계산한다. placed.push() 뒤에 다시 부르면 첫 블록 뒤의 y가 gap만큼 더 밀린다.
+    const g = gapBefore();
+    const remaining = avail - y - g;
     const fresh = placed.length === 0 && opts.freshStart !== false;
 
     if (cur.from === 0) {
@@ -110,8 +112,8 @@ export function fillColumn(blocks: readonly FlowBlock[], start: Cursor, avail: n
         if (next && !next.spanAll && !next.pageBreak) whole = b.h + opts.gap + leadHeight(next);
       }
       if (whole <= remaining + EPS) {
-        placed.push({ block: b, slice: null, y: y + gapBefore(), h: b.h });
-        y += gapBefore() + b.h;
+        placed.push({ block: b, slice: null, y: y + g, h: b.h });
+        y += g + b.h;
         cur.idx++;
         if (opts.single) break;
         continue;
@@ -119,8 +121,8 @@ export function fillColumn(blocks: readonly FlowBlock[], start: Cursor, avail: n
       if (b.h <= remaining + EPS && b.policy === 'avoidBreakAfter' && !fresh) break; // 다음 블록과 함께 다음 단으로
       if (b.h <= remaining + EPS && b.policy === 'avoidBreakAfter' && fresh) {
         // 빈 단에서도 다음 블록 선두가 안 들어가면 그냥 둔다
-        placed.push({ block: b, slice: null, y: y + gapBefore(), h: b.h });
-        y += gapBefore() + b.h;
+        placed.push({ block: b, slice: null, y: y + g, h: b.h });
+        y += g + b.h;
         cur.idx++;
         if (opts.single) break;
         continue;
@@ -143,8 +145,8 @@ export function fillColumn(blocks: readonly FlowBlock[], start: Cursor, avail: n
         }
         const isLast = to === p.items.length;
         const h = sliceHeight(p, 0, to, true, isLast);
-        placed.push({ block: b, slice: { from: 0, to, isFirst: true, isLast }, y: y + gapBefore(), h });
-        y += gapBefore() + h;
+        placed.push({ block: b, slice: { from: 0, to, isFirst: true, isLast }, y: y + g, h });
+        y += g + h;
         if (isLast) {
           cur.idx++;
           cur.from = 0;
@@ -158,8 +160,8 @@ export function fillColumn(blocks: readonly FlowBlock[], start: Cursor, avail: n
       if (!fresh) break;
       forced++;
       opts.onForced?.(b, b.h, remaining);
-      placed.push({ block: b, slice: null, y: y + gapBefore(), h: b.h });
-      y += gapBefore() + b.h;
+      placed.push({ block: b, slice: null, y: y + g, h: b.h });
+      y += g + b.h;
       cur.idx++;
       break;
     }
@@ -180,8 +182,8 @@ export function fillColumn(blocks: readonly FlowBlock[], start: Cursor, avail: n
     }
     const isLast = to === p.items.length;
     const h = sliceHeight(p, cur.from, to, false, isLast);
-    placed.push({ block: b, slice: { from: cur.from, to, isFirst: false, isLast }, y: y + gapBefore(), h });
-    y += gapBefore() + h;
+    placed.push({ block: b, slice: { from: cur.from, to, isFirst: false, isLast }, y: y + g, h });
+    y += g + h;
     if (isLast) {
       cur.idx++;
       cur.from = 0;

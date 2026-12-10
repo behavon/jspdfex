@@ -105,7 +105,7 @@ All examples are bilingual: every example builds in English (default) or Korean 
 | Showcase A | [`examples/showcases/saas-executive-report`](./examples/showcases/saas-executive-report) | executive SaaS report: 8-column meta grid, KPI cards, vector time-series/donut charts, 15-column latency table |
 | Showcase B | [`examples/showcases/enterprise-invoice-statement`](./examples/showcases/enterprise-invoice-statement) | B2B invoice with 5/18/120 items, seal overlay, JSON template |
 | Showcase C | [`examples/showcases/memory-stress-and-worker-bench`](./examples/showcases/memory-stress-and-worker-bench) | 10-page stress report, heap bench, module Worker |
-| Samples 01–11 | [`examples/samples`](./examples/samples) | real-world document layouts rebuilt with fictional content and code-generated images: trademark guideline, rights poster, research brief, ethics statement, ID checklist form, legislative report, medical certification form, 11×17 poster, minimal invoice, recipe card, résumé |
+| Samples 01–11 | [`examples/samples`](./examples/samples) | real-world document layouts rebuilt with fictional content and code-generated images: trademark guideline, rider-charter poster, research brief, supply-chain report, priority checklist form, legislative report, medical certification form, 11×17 poster, minimal invoice, recipe card, résumé |
 
 See [docs/en/examples-catalog.md](./docs/en/examples-catalog.md) for the full catalog.
 

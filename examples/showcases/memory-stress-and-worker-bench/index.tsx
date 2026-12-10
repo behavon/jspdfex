@@ -263,7 +263,7 @@ export function buildStressReport(seed = 1, variant?: PaperVariant, lang: Lang =
             { header: S.colPlan, field: 'plan', w: 'auto', size: 9 },
             { header: S.colRegion, field: 'region', w: 'auto', size: 9, color: 'muted' },
             { header: S.colRequests, field: 'requests', w: 76, size: 9, align: 'right', format: (v: number) => v.toLocaleString('en-US'), footer: (rs) => rs.reduce((s, r) => s + r.requests, 0).toLocaleString('en-US') },
-            { header: S.colErrors, field: 'errors', w: 44, size: 9, align: 'right', color: (v: number) => (v > 300 ? 'danger' : 'text') },
+            { header: S.colErrors, field: 'errors', w: 'auto', size: 9, align: 'right', color: (v: number) => (v > 300 ? 'danger' : 'text') },
             { header: S.colP95, field: 'p95', w: 44, size: 9, align: 'right', color: (v: number) => (v > 250 ? 'danger' : v > 180 ? 'caution' : 'text') },
             { header: S.colCost, field: 'cost', w: 90, size: 9, align: 'right', format: (v: number) => `₩${v.toLocaleString('ko-KR')}`, footer: (rs) => `₩${rs.reduce((s, r) => s + r.cost, 0).toLocaleString('ko-KR')}` },
             { header: S.colNote, field: 'note', w: '1fr', size: 9, color: 'muted', maxLines: 2 },

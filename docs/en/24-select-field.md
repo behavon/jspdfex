@@ -100,6 +100,7 @@ The first ten rows are shared by `TextField`, `CheckBox` and `SelectField`.
 - **Clicking the box opens nothing.** The viewer does not support PDF forms; browser thumbnails and image converters show the static box only. Open the file in Acrobat Reader, Chrome, Firefox or Preview.
 - **The reader cannot type their own answer.** `editable` is missing. Add it, or add the missing value to `options`.
 - **Two fields always show the same choice.** They share a `name`. Fields with one name are one field shown twice. Give each a different name.
+- **The PDF is much larger than the same page without fields.** A `TextField` or `SelectField` embeds its font whole, not only the glyphs on the page, so that characters the reader types in the viewer can be drawn. With the Korean preset font this adds about 1.3 MB for each font the fields use.
 - **Error `unknown color`.** `border` or `bg` uses a CSS name such as `red`. Use a hex color or a color token: `"1 solid danger"`.
 
 ## Try it

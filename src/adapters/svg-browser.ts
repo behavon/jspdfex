@@ -29,17 +29,18 @@ export function sizeSvgMarkup(svg: string, width: number, height: number): strin
   const open = /<svg\b([^>]*)>/i.exec(svg);
   if (!open) throw new Error('behavon-jspdfex: Svg src does not contain an <svg> root element');
   let attrs = open[1] ?? '';
-  const widthAttr = /\swidth\s*=\s*"([^"]*)"/i.exec(attrs);
-  const heightAttr = /\sheight\s*=\s*"([^"]*)"/i.exec(attrs);
+  // 속성값은 큰따옴표·작은따옴표 모두 허용 (작은따옴표 width='…'를 못 지우면 width가 둘이 되어 첫 값이 이긴다)
+  const widthAttr = /\swidth\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+  const heightAttr = /\sheight\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
   const hasViewBox = /\sviewBox\s*=/i.test(attrs);
   if (!hasViewBox && widthAttr && heightAttr) {
-    const ow = parseFloat(widthAttr[1] ?? '');
-    const oh = parseFloat(heightAttr[1] ?? '');
+    const ow = parseFloat(widthAttr[1] ?? widthAttr[2] ?? '');
+    const oh = parseFloat(heightAttr[1] ?? heightAttr[2] ?? '');
     if (Number.isFinite(ow) && Number.isFinite(oh) && ow > 0 && oh > 0) {
       attrs += ` viewBox="0 0 ${ow} ${oh}"`;
     }
   }
-  attrs = attrs.replace(/\swidth\s*=\s*"[^"]*"/i, '').replace(/\sheight\s*=\s*"[^"]*"/i, '');
+  attrs = attrs.replace(/\swidth\s*=\s*(?:"[^"]*"|'[^']*')/i, '').replace(/\sheight\s*=\s*(?:"[^"]*"|'[^']*')/i, '');
   if (!/\sxmlns\s*=/.test(attrs)) attrs += ' xmlns="http://www.w3.org/2000/svg"';
   attrs += ` width="${width}" height="${height}"`;
   return svg.slice(0, open.index) + `<svg${attrs}>` + svg.slice(open.index + open[0].length);

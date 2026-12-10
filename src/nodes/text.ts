@@ -104,11 +104,27 @@ const FALLBACK: Record<string, string[]> = {
   lightitalic: ['light', 'italic', 'normal'],
 };
 
-/** 요구 스타일이 등록돼 있지 않으면 가까운 웨이트로 폴백한다. */
+const WEIGHT_OF: Record<string, number> = { light: 300, normal: 400, medium: 500, semibold: 600, bold: 700 };
+const weightOfStyle = (style: string): number => WEIGHT_OF[style.replace(/italic$/, '') || 'normal'] ?? 400;
+
+/** 요구 스타일이 등록돼 있지 않으면 가까운 웨이트로 폴백한다 (문서 25·26 "가진 것 중 가장 가까운 것으로 대체"). */
 export function resolveStyle(requested: string, available: readonly string[]): string {
   if (available.length === 0 || available.includes(requested)) return requested;
   for (const alt of FALLBACK[requested] ?? []) if (available.includes(alt)) return alt;
-  return available.includes('normal') ? 'normal' : (available[0] as string);
+  if (available.includes('normal')) return 'normal';
+  // 폴백 사슬이 끝나면 객체 키 순서가 아니라 웨이트 거리로 고른다 (같은 이탤릭 여부 우선)
+  const wantItalic = requested.endsWith('italic');
+  const want = weightOfStyle(requested);
+  let best = available[0] as string;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const s of available) {
+    const score = Math.abs(weightOfStyle(s) - want) + (s.endsWith('italic') === wantItalic ? 0 : 1000);
+    if (score < bestScore) {
+      best = s;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 function resolveFamilyStyle(family: string, requested: string, ctx: PdfRenderContext): string {
@@ -234,12 +250,12 @@ function collectRuns(node: PdfNode, style: InlineStyle, ctx: PdfRenderContext, o
       out.push(...splitByGlyphSupport({ text: child, style, sup: false }, ctx));
     } else if (child.type === 'footnote') {
       const entries = ctx.docState.footnotes;
-      // 각주 번호는 측정 1회차에 확정한다 (재측정 시 재사용)
+      // 각주 번호는 이 문서의 측정 1회차에 확정한다 (재측정 시 재사용). 문서(docState) 단위라 다른 렌더에 번호가 새지 않는다.
       const key = child as PdfNode;
-      let n = footnoteNumbers.get(key);
+      let n = ctx.docState.footnoteNumbers.get(key);
       if (n === undefined) {
         n = ++ctx.docState.footnoteSeq;
-        footnoteNumbers.set(key, n);
+        ctx.docState.footnoteNumbers.set(key, n);
       }
       const owner = currentOwner as PdfNode;
       const list = entries.get(owner) ?? [];
@@ -262,7 +278,6 @@ function collectRuns(node: PdfNode, style: InlineStyle, ctx: PdfRenderContext, o
   }
 }
 
-const footnoteNumbers = new WeakMap<PdfNode, number>();
 let currentOwner: PdfNode | null = null;
 
 function tokenize(runs: Run[], ctx: PdfRenderContext): Token[] {
@@ -387,7 +402,8 @@ function ellipsize(body: Token[], maxW: number, ellipsis: string, ctx: PdfRender
       let lo = 0;
       let hi = t.text.length - 1;
       let best = '';
-      const base = widthOf(out.slice(0, -1));
+      // 잘린 단어 앞의 공백도 그려지므로 base에 넣는다 (widthOf는 끝 공백을 빼서 줄이 공백 폭만큼 maxW를 넘었다)
+      const base = out.slice(0, -1).reduce((s, tk) => s + tk.w, 0);
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
         const cand = t.text.slice(0, mid);
@@ -427,7 +443,11 @@ function layoutLines(node: PdfNode<TextProps>, ctx: PdfRenderContext, maxW: numb
     const rest: Token[] = [];
     rawLines.slice(props.maxLines - 1).forEach((l, i) => {
       const first = l.tokens[0];
-      if (i > 0 && rest.length > 0 && first) rest.push({ text: ' ', run: first.run, w: 0, kind: 'space' });
+      if (i > 0 && rest.length > 0 && first) {
+        // 줄을 합칠 때 넣는 공백도 실제 폭을 가져야 한다. 0이면 paint가 공백을 그리는데 측정에는 빠져 align=right 줄이 오른쪽을 넘는다.
+        ctx.applyFont(first.run.style.font);
+        rest.push({ text: ' ', run: first.run, w: ctx.measureText(' '), kind: 'space' });
+      }
       rest.push(...l.tokens);
     });
     kept.push({ tokens: ellipsize(rest, maxW, ellipsis, ctx), hard: false });
@@ -459,10 +479,9 @@ function layoutLines(node: PdfNode<TextProps>, ctx: PdfRenderContext, maxW: numb
     });
     return { tokens: toks, w: justify ? maxW : w, h: m.h, baseline: m.baseline, hard, xs, charSpace };
   });
-  if (props.wrap === false) {
-    const widest = lines.reduce((m, l) => Math.max(m, l.w), 0);
-    if (widest > maxW + EPS) ctx.diagnostics.report('HORIZONTAL_OVERFLOW', node, widest, maxW);
-  }
+  // wrap=false의 긴 줄도, wrap=true에서 끊을 수 없는 긴 단어도 상자를 넘으면 진단한다 (문서 31 "넘침 … 진단을 기록합니다")
+  const widest = lines.reduce((m, l) => Math.max(m, l.w), 0);
+  if (widest > maxW + EPS) ctx.diagnostics.report('HORIZONTAL_OVERFLOW', node, widest, maxW);
   return { lines, lineH: fallbackSize * factor, maxW };
 }
 

@@ -111,6 +111,7 @@ The first ten rows are shared by `TextField`, `CheckBox` and `SelectField`.
 - **Two fields always show the same text.** They share a `name`. Fields with one name are one field shown twice. Give each a different name, for example built from your data: `` name={`score_${row.id}`} ``.
 - **The hint is still visible after typing.** The placeholder is a drawing, and that viewer does not repaint the page. Put the hint in a `Text` label next to the field instead.
 - **The typed text is clipped.** `fontSize` is larger than `h` allows. Lower `fontSize` or raise `h`; 32 px of height fits the default size.
+- **The PDF is much larger than the same page without fields.** A `TextField` or `SelectField` embeds its font whole, not only the glyphs on the page, so that characters the reader types in the viewer can be drawn. With the Korean preset font this adds about 1.3 MB for each font the fields use.
 - **Error `unknown color`.** `border` or `bg` uses a CSS name such as `red`. Use a hex color or a color token: `"1 solid danger"`.
 
 ## Try it

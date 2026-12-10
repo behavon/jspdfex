@@ -26,7 +26,7 @@ const KO = {
   aliasNote: '아래 축소본은 alias="bars"가 같아 PDF 안에 다시 저장되지 않는다.',
   noCanvas: '(이 런타임에는 canvas가 없어 캡처를 건너뛰었다)',
   cacheNote: '래스터 SVG는 세션 간 16MB LRU 캐시에 남고, 세션 끝에 캔버스는 0×0으로 반환된다. 벡터 SVG는 캐시가 필요 없다.',
-  version: 'behavon-jspdfex v0.1.0',
+  version: 'behavon-jspdfex v0.1.1',
 };
 
 const EN: typeof KO = {
@@ -42,7 +42,7 @@ const EN: typeof KO = {
   aliasNote: 'The thumbnail below shares alias="bars", so it is not stored again inside the PDF.',
   noCanvas: '(No canvas in this runtime; capture was skipped)',
   cacheNote: 'Rasterized SVGs stay in a 16MB LRU cache across sessions, and the canvas is returned to 0×0 at session end. Vector SVGs need no cache.',
-  version: 'behavon-jspdfex v0.1.0',
+  version: 'behavon-jspdfex v0.1.1',
 };
 
 const STR: Record<Lang, typeof KO> = { en: EN, ko: KO };

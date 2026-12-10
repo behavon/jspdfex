@@ -53,10 +53,12 @@ const multiColImpl: NodeImpl<MultiColProps> = {
     const fill = props.fill ?? (frame.hFixed ? 'sequential' : 'balance');
     const uniform = widths.every((w) => Math.abs(w - (widths[0] as number)) < 0.01);
 
-    // 블록 측정: span=all은 전체 폭, 나머지는 단 폭 (비균등이면 1단 폭 기준 — 재측정은 paint 직전)
+    // 블록 측정: span=all은 전체 폭, 나머지는 단 폭. 비균등이면 가장 좁은 단 폭으로 계획한다:
+    // 더 넓은 단에서 paint 직전에 재측정하면 높이는 같거나 작아지므로 띠를 넘지 않는다 (첫 단 폭이면 좁은 단에서 넘쳐 겹친다).
+    const planW = Math.min(...widths);
     const blocks: FlowBlock[] = children.map((ch) => {
       const spanAll = (ch.props as { span?: unknown }).span === 'all';
-      const w = spanAll ? frame.innerW : (widths[0] as number);
+      const w = spanAll ? frame.innerW : planW;
       const s = measureNode(ch, ctx, { maxW: w, maxH: frame.innerH, stretchW: true });
       return makeBlock(ch, s.h, breakPartsOf(ch, ctx), 0, ctx);
     });
@@ -69,6 +71,11 @@ const multiColImpl: NodeImpl<MultiColProps> = {
     const colCount = widths.length;
     while (cursor.idx < blocks.length) {
       const b = blocks[cursor.idx] as FlowBlock;
+      if (b.pageBreak) {
+        // 상자 안에는 페이지가 없다. fillColumn이 PageBreak 앞에서 멈추므로(진전 0) 건너뛰지 않으면 balance 분기가 무한 루프에 빠진다.
+        cursor = { idx: cursor.idx + 1, from: 0 };
+        continue;
+      }
       const gapBefore = bands.length > 0 ? gap : 0;
       if (b.spanAll) {
         const r = fillColumn(blocks, cursor, Number.POSITIVE_INFINITY, { gap, stopAtSpanAll: false, single: true });
@@ -124,9 +131,11 @@ const multiColImpl: NodeImpl<MultiColProps> = {
         band.columns.forEach((col, ci) => {
           const x = band.full ? inner.x : inner.x + trackOffset(d.widths, d.colGap, ci);
           const w = band.full ? inner.w : (d.widths[ci] as number);
+          const planW = Math.min(...d.widths);
           for (const p of col) {
-            if (!band.full && Math.abs(w - (d.widths[0] as number)) > 0.01) {
-              // 비균등 단: 이 단 폭으로 재측정 (layoutCache 갱신)
+            if (!band.full && !p.slice && Math.abs(w - planW) > 0.01) {
+              // 비균등 단: 통째로 놓인 블록은 이 단 폭으로 재측정 (layoutCache 갱신). 나뉜 조각은 계획 폭의 줄 나눔을 그대로 써야
+              // from/to 인덱스가 맞으므로 재측정하지 않는다 (좁은 폭 줄이 넓은 단 안에 그려질 뿐 넘치지 않는다).
               measureNode(p.block.node, ctx, { maxW: w, maxH: Number.POSITIVE_INFINITY, stretchW: true });
             }
             const r: Rect = { x, y: inner.y + band.y + p.y, w, h: p.h };

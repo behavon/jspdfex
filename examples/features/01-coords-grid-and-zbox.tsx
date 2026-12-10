@@ -59,7 +59,7 @@ const KO = {
   ellipsisPara:
     '이 문장은 가용 폭을 넘길 만큼 길게 이어집니다. 두 번째 줄 끝에서 fitTextWithEllipsis가 O(log N)으로 잘라 말줄임을 붙이고, 세 번째 줄 이후는 그려지지 않습니다. 한글은 Zero-Config 프리셋(Pretendard .woff → .ttf 복원)으로 자동 임베딩됩니다.',
   footer: '모든 수치는 Virtual px. 변환은 coords.tx 한 곳에서만 일어난다. flags 토글을 켜면 section/slot 와이어프레임이 덧그려진다.',
-  version: 'behavon-jspdfex v0.1.0',
+  version: 'behavon-jspdfex v0.1.1',
 };
 
 const EN: typeof KO = {
@@ -106,7 +106,7 @@ const EN: typeof KO = {
   ellipsisPara:
     'This sentence runs long enough to exceed the available width. At the end of the second line fitTextWithEllipsis truncates it in O(log N) and appends an ellipsis; the third line onward is not drawn. Korean is embedded automatically by the Zero-Config preset (Pretendard .woff → .ttf restore).',
   footer: 'All numbers are virtual px; conversion happens only in coords.tx. Turn on the flags toggle to overlay section/slot wireframes.',
-  version: 'behavon-jspdfex v0.1.0',
+  version: 'behavon-jspdfex v0.1.1',
 };
 
 const STR: Record<Lang, typeof KO> = { en: EN, ko: KO };

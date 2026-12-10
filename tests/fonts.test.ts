@@ -10,6 +10,7 @@ import {
   WebFontManager, scanFontUsage, needsNonLatinFont, resolveWebFonts, presetKo,
 } from 'behavon-jspdfex';
 import { latin1 } from './helpers';
+import { inBrowser } from './isolated';
 
 const LOCAL_TTF = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-Regular.ttf';
 const LOCAL_SEMIBOLD = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-SemiBold.ttf';
@@ -118,7 +119,7 @@ describe('폰트 스캔 · 프리셋 결정', () => {
     expect(resolveWebFonts(undefined, latin)).toEqual({ config: null, presetApplied: false });
     expect(resolveWebFonts(undefined, ko)).toEqual({ config: presetKo, presetApplied: true });
     expect(resolveWebFonts(false, ko).config).toBeNull();
-    expect(() => resolveWebFonts('from-page', ko)).toThrow(/needs a DOM/); // Node에는 document가 없다
+    if (!inBrowser) expect(() => resolveWebFonts('from-page', ko)).toThrow(/needs a DOM/); // Node에는 document가 없다 (브라우저는 tests/from-page.test.ts가 실제 DOM으로 본다)
   });
 
   it('scanFontUsage는 쓰인 (패밀리, 스타일)만 모은다', () => {
@@ -145,7 +146,54 @@ describe('WebFontManager (바이트 소스, 네트워크 없음)', () => {
     expect(fonts.find((f) => f.style === 'bold')?.bytes.length).toBe(ttf.length);
     mgr.dispose();
   });
+
+  /**
+   * 같은 패밀리 이름에 다른 바이트를 주면 그 바이트를 써야 한다.
+   * 결함(2026-12-10, 브라우저 테스트에서 발견): 로드 캐시와 측정 인스턴스가 family::style만 키로 써서
+   * (web-font-manager.ts load·getMeasureDoc) 앞 렌더가 같은 이름으로 불러 둔 글꼴을 뒤 렌더가 그대로 썼다.
+   */
+  it('같은 패밀리 이름에 다른 바이트를 주면 새 바이트로 로드·측정·렌더한다', async () => {
+    const mgr = new WebFontManager();
+    const a = syntheticTtf();
+    const b = syntheticTtf();
+    expect((await mgr.load({ families: { Syn: a } }, [{ family: 'Syn', style: 'normal' }]))[0]!.bytes).toBe(a);
+    expect((await mgr.load({ families: { Syn: b } }, [{ family: 'Syn', style: 'normal' }]))[0]!.bytes).toBe(b);
+    expect((await mgr.load({ families: { Syn: a } }, [{ family: 'Syn', style: 'normal' }]))[0]!.bytes).toBe(a);
+    mgr.dispose();
+
+    const narrow = new Uint8Array(readFileSync(new URL('./fixtures/pretendard-sub.ttf', import.meta.url)));
+    const wide = widenAdvances(narrow);
+    // 10px 글자 6자: 원래 폭이면 한 줄(상자 안), 폭이 두 배면 두 줄로 꺾여 높이 18px 상자를 넘친다
+    const tree = Document({}, Page({ p: 20 }, Col({ w: 90, h: 18 }, Text({ size: 10 }, '한라산차고서'))));
+    const codes = async (ttf: Uint8Array) => {
+      const cfg = { webFonts: { families: { Narrow: ttf } } } as const;
+      const measured = (await measurePdf(tree, { ...cfg, onOverflow: () => {} })).diagnostics.map((d) => d.code);
+      const rendered: string[] = [];
+      await renderPdfToBytes(tree, { ...cfg, onOverflow: (d) => { rendered.push(...d.map((x) => x.code)); } });
+      return { measured, rendered };
+    };
+    expect(await codes(narrow)).toEqual({ measured: [], rendered: [] });
+    expect(await codes(wide)).toEqual({ measured: ['BOX_VERTICAL_OVERFLOW'], rendered: ['BOX_VERTICAL_OVERFLOW'] });
+    expect(await codes(narrow)).toEqual({ measured: [], rendered: [] });
+  });
 });
+
+/** TrueType 사본에서 hmtx의 모든 advanceWidth를 두 배로 만든다 (체크섬은 고치지 않는다: jsPDF가 보지 않는다) */
+function widenAdvances(ttf: Uint8Array): Uint8Array {
+  const out = Uint8Array.from(ttf);
+  const dv = new DataView(out.buffer);
+  const table = (tag: string) => {
+    for (let i = 0; i < dv.getUint16(4); i++) {
+      const rec = 12 + i * 16;
+      if (String.fromCharCode(out[rec]!, out[rec + 1]!, out[rec + 2]!, out[rec + 3]!) === tag) return dv.getUint32(rec + 8);
+    }
+    throw new Error(`no ${tag}`);
+  };
+  const metrics = dv.getUint16(table('hhea') + 34);
+  const hmtx = table('hmtx');
+  for (let g = 0; g < metrics; g++) dv.setUint16(hmtx + g * 4, Math.min(0xffff, dv.getUint16(hmtx + g * 4) * 2));
+  return out;
+}
 
 describe.skipIf(!hasLocal)('WebFontManager + jsPDF (로컬 Pretendard)', () => {
   const regular = () => new Uint8Array(readFileSync(LOCAL_TTF));

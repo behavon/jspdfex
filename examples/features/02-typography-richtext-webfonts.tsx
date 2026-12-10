@@ -44,7 +44,7 @@ const KO = {
   maxLinesLabel: 'maxLines=2 말줄임',
   overflowLabel: 'h=120 고정 + 긴 본문 → BOX_VERTICAL_OVERFLOW',
   footer: '진단 패널에 Overflow 카드의 경로·초과 px·소스 위치(jsx-dev-runtime)가 보여야 한다. "측정만" 버튼은 Paint 없이 같은 진단을 낸다.',
-  version: 'behavon-jspdfex v0.1.0',
+  version: 'behavon-jspdfex v0.1.1',
 };
 
 const EN: typeof KO = {
@@ -75,7 +75,7 @@ const EN: typeof KO = {
   maxLinesLabel: 'maxLines=2 ellipsis',
   overflowLabel: 'Fixed h=120 + long body → BOX_VERTICAL_OVERFLOW',
   footer: 'The diagnostics panel should show the Overflow card path, overflow px and source location (jsx-dev-runtime). The "Measure only" button yields the same diagnostics without Paint.',
-  version: 'behavon-jspdfex v0.1.0',
+  version: 'behavon-jspdfex v0.1.1',
 };
 
 const STR: Record<Lang, typeof KO> = { en: EN, ko: KO };

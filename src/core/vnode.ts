@@ -30,6 +30,7 @@ export function isPdfNode(value: unknown): value is PdfNode {
     !Array.isArray(value) &&
     typeof (value as { type?: unknown }).type === 'string' &&
     typeof (value as { props?: unknown }).props === 'object' &&
+    (value as { props?: unknown }).props !== null &&
     Array.isArray((value as { children?: unknown }).children)
   );
 }

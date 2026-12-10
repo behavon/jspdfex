@@ -1,6 +1,6 @@
 {
   "name": "behavon-jspdfex",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Declarative VNode layout engine on jsPDF: functional DSL and Zero-React JSX compile to print-grade vector PDF (Korean web fonts, .woff2/variable-font add-ons, flow pagination, tables, vector SVG)",
   "keywords": [
     "jspdf",
@@ -62,7 +62,12 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.build.json",
-    "test": "vitest run",
+    "test": "node scripts/run-vitest.mjs run",
+    "test:browser": "node tests/browser/run.mjs",
+    "test:app": "node scripts/browser-app-check.mjs",
+    "test:visual": "python scripts/visual-compare.py",
+    "test:pack": "npm run build && node scripts/pack-check.mjs",
+    "test:pages": "node scripts/pages-check.mjs",
     "playground": "vite --config examples/playground/vite.config.ts",
     "playground:build": "vite build --config examples/playground/vite.config.ts",
     "examples:react": "vite --config examples/react-behavon/vite.config.ts",

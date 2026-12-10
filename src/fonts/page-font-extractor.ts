@@ -14,7 +14,7 @@
 import { walkNodes, type PdfNode } from '../core/vnode.js';
 import type { FontStyleKey, WebFontConfig } from './web-font-manager.js';
 
-export type PageFaceStyle = FontStyleKey | 'variable';
+export type PageFaceStyle = FontStyleKey | 'variable' | 'variableitalic';
 
 export interface PageFontFace {
   family: string;
@@ -97,14 +97,16 @@ export function styleKeyOf(weight: string, fontStyle: string): PageFaceStyle {
   const w = weight.trim().toLowerCase();
   const italic = /italic|oblique/.test(fontStyle);
   const parts = w.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2 && parts[0] !== parts[1]) return 'variable';
+  if (parts.length >= 2 && parts[0] !== parts[1]) return italic ? 'variableitalic' : 'variable';
   const n = parts[0] === 'bold' ? 700 : parts[0] === 'normal' || !parts[0] ? 400 : Number(parts[0]);
+  // 문서 29 3단계·text.ts requestedStyle과 같은 경계: ≥700 bold, ≥600 semibold, ≥500 medium, ≤300 light, 그 외(301~499) normal
   let key: string;
-  if (!Number.isFinite(n) || (n >= 400 && n < 500)) key = 'normal';
+  if (!Number.isFinite(n)) key = 'normal';
+  else if (n >= 700) key = 'bold';
+  else if (n >= 600) key = 'semibold';
+  else if (n >= 500) key = 'medium';
   else if (n <= 300) key = 'light';
-  else if (n < 600) key = 'medium';
-  else if (n < 700) key = 'semibold';
-  else key = 'bold';
+  else key = 'normal';
   if (!italic) return key as FontStyleKey;
   return (key === 'normal' ? 'italic' : `${key}italic`) as FontStyleKey;
 }
@@ -218,8 +220,11 @@ export function fromPageConfig(tree: PdfNode, scan: PageFontScan): WebFontConfig
   const families: WebFontConfig['families'] = {};
   const chunksOf: Record<string, string> = {};
   for (const [family, faces] of byFamily) {
-    const statics = faces.filter((f) => f.style !== 'variable');
-    const use = statics.length > 0 ? statics : faces; // 정적 웨이트가 있으면 가변 소스는 쓰지 않는다
+    const statics = faces.filter((f) => f.style !== 'variable' && f.style !== 'variableitalic');
+    // 정적 웨이트가 있으면 가변 소스는 쓰지 않는다. 가변만 있으면 정립(upright) 가변을 쓰고, 이탤릭 가변은 정립이 없을 때만 쓴다
+    // (인스턴서에 ital 축이 없으면 이탤릭 가변 폰트를 글리프 폴백 청크로 등록해 정립 글꼴이 뒤바뀌는 것을 막는다).
+    const uprightVars = faces.filter((f) => f.style === 'variable');
+    const use = statics.length > 0 ? statics : uprightVars.length > 0 ? uprightVars : faces;
     const variable = statics.length === 0;
     const perStyle = new Map<PageFaceStyle, PageFontFace[]>();
     for (const f of use) (perStyle.get(f.style) ?? perStyle.set(f.style, []).get(f.style))?.push(f);

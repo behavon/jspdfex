@@ -539,6 +539,8 @@ export function instanceVariableFont(ttf: Uint8Array, location: Record<string, n
   const w = new ByteWriter();
   const offsets = new Uint32Array(numGlyphs + 1);
   const metrics: Array<[number, number]> = [];
+  // 인스턴스의 글꼴 전체 경계·수평 메트릭 (head xMin..yMax, hhea advanceWidthMax/minLSB/minRSB/xMaxExtent) — fontTools instancer의 recalcBBoxes와 같다
+  const fontBox = { xMin: Infinity, yMin: Infinity, xMax: -Infinity, yMax: -Infinity, awMax: 0, minLsb: Infinity, minRsb: Infinity, xMaxExtent: -Infinity, any: false };
   for (let gid = 0; gid < numGlyphs; gid++) {
     offsets[gid] = w.length;
     const inst = instance(gid);
@@ -554,7 +556,20 @@ export function instanceVariableFont(ttf: Uint8Array, location: Record<string, n
       aw = otRound(inst.right - inst.left);
       lsb = otRound(xMin - inst.left);
     }
-    metrics.push([Math.max(0, Math.min(0xffff, aw)), lsb]);
+    aw = Math.max(0, Math.min(0xffff, aw));
+    metrics.push([aw, lsb]);
+    fontBox.awMax = Math.max(fontBox.awMax, aw);
+    if (inst.glyph.kind !== 'empty') {
+      const [bx0, by0, bx1, by1] = inst.bbox;
+      fontBox.any = true;
+      fontBox.xMin = Math.min(fontBox.xMin, bx0);
+      fontBox.yMin = Math.min(fontBox.yMin, by0);
+      fontBox.xMax = Math.max(fontBox.xMax, bx1);
+      fontBox.yMax = Math.max(fontBox.yMax, by1);
+      fontBox.minLsb = Math.min(fontBox.minLsb, lsb);
+      fontBox.minRsb = Math.min(fontBox.minRsb, aw - lsb - (bx1 - bx0));
+      fontBox.xMaxExtent = Math.max(fontBox.xMaxExtent, lsb + (bx1 - bx0));
+    }
   }
   offsets[numGlyphs] = w.length;
   const newGlyf = w.result();
@@ -574,9 +589,22 @@ export function instanceVariableFont(ttf: Uint8Array, location: Record<string, n
     mdv.setInt16(i * 4 + 2, lsb);
   });
   const newHhea = hhea.slice();
-  new DataView(newHhea.buffer).setUint16(34, numGlyphs);
+  const hheaDv = new DataView(newHhea.buffer);
+  hheaDv.setUint16(34, numGlyphs);
   const newHead = head.slice();
-  new DataView(newHead.buffer).setInt16(50, useLong ? 1 : 0);
+  const headDv = new DataView(newHead.buffer);
+  headDv.setInt16(50, useLong ? 1 : 0);
+  if (fontBox.any) {
+    const i16 = (v: number) => Math.max(-32768, Math.min(32767, v));
+    headDv.setInt16(36, i16(fontBox.xMin));
+    headDv.setInt16(38, i16(fontBox.yMin));
+    headDv.setInt16(40, i16(fontBox.xMax));
+    headDv.setInt16(42, i16(fontBox.yMax));
+    hheaDv.setUint16(10, fontBox.awMax);
+    hheaDv.setInt16(12, i16(fontBox.minLsb));
+    hheaDv.setInt16(14, i16(fontBox.minRsb));
+    hheaDv.setInt16(16, i16(fontBox.xMaxExtent));
+  }
 
   const out = new Map<string, Uint8Array>();
   for (const [tag, data] of tables) if (!DROP_TABLES.includes(tag)) out.set(tag, data);
@@ -630,7 +658,8 @@ function writeGlyph(w: ByteWriter, g: ParsedGlyph): void {
     if (!fits8) flags |= 0x0001;
     const last = i === g.components.length - 1;
     flags = last ? flags & ~0x0020 : flags | 0x0020;
-    if (g.instructions) flags |= 0x0100;
+    // WE_HAVE_INSTRUCTIONS는 마지막 컴포넌트에만 (fontTools compileComponents와 동일)
+    if (g.instructions && last) flags |= 0x0100;
     else flags &= ~0x0100;
     w.u16(flags);
     w.u16(c.glyphIndex);

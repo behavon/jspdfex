@@ -76,8 +76,10 @@ export function parseColor(input: string, tokens: Readonly<Record<string, string
   let base = trimmed;
   let alpha: number | undefined;
   if (slash > 0) {
-    const pct = Number(trimmed.slice(slash + 1));
-    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+    const alphaText = trimmed.slice(slash + 1);
+    const pct = Number(alphaText);
+    // 문서(10·30장)대로 정수 백분율만 받는다. '/0.5'를 0.5%로 조용히 받으면 거의 보이지 않게 그려진다.
+    if (!/^\d{1,3}$/.test(alphaText) || pct > 100) {
       throw new Error(`behavon-jspdfex: invalid color alpha in "${input}" (expected 0~100)`);
     }
     alpha = pct / 100;

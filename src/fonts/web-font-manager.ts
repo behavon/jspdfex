@@ -69,11 +69,31 @@ export interface LoadedFont {
   binary: string;
 }
 
+/**
+ * 로드한 글꼴. binary(jsPDF VFS에 넣는 이진 문자열)는 처음 읽을 때 만든다. 2.7 MB 글꼴 하나에 약 40 ms가 들어,
+ * 로드 때 만들면 TextField 글꼴 압축(src/nodes/form.ts startFieldFontDeflate)이 시작되기 전에 끝나 버린다.
+ * 문서에 넣을 때(install) 만들면 그동안 워커 압축이 진행된다.
+ */
+function loadedFont(family: string, style: string, bytes: Uint8Array): LoadedFont {
+  let binary: string | undefined;
+  return {
+    family,
+    style,
+    fileName: `${family}-${style}.ttf`,
+    bytes,
+    get binary() {
+      return (binary ??= bytesToBinaryString(bytes));
+    },
+  };
+}
+
 export interface FontUsage {
   family: string;
   style: string;
 }
 
+/** jsPDF에 내장된 표준 폰트 패밀리 (소문자) */
+const JSPDF_STANDARD_FAMILIES = new Set(['helvetica', 'times', 'courier', 'symbol', 'zapfdingbats']);
 const NON_LATIN = /[^\u0000-\u024F\u2000-\u206F\u20A0-\u20CF\u2100-\u214F\u2190-\u21FF\u2200-\u22FF\u2500-\u25FF]/;
 
 /** 텍스트 런에 Latin/기호 범위를 벗어난 문자(한글·CJK 등)가 있는지 */
@@ -193,13 +213,27 @@ async function fetchBytes(url: string, cacheName: string | undefined): Promise<U
 export class WebFontManager {
   private readonly byUrl = new Map<string, Promise<Uint8Array>>();
   private readonly byBytes = new WeakMap<Uint8Array, Promise<Uint8Array>>();
+  /** 키: family::style::소스. 같은 패밀리 이름이라도 소스가 다르면 다른 글꼴이다 */
   private readonly loaded = new Map<string, LoadedFont>();
+  private readonly bytesIds = new WeakMap<Uint8Array, number>();
+  private nextBytesId = 0;
   private measureDoc: jsPDF | null = null;
-  private readonly installedInMeasure = new Set<string>();
+  /** 측정 인스턴스에 family::style로 지금 설치된 글꼴 */
+  private readonly installedInMeasure = new Map<string, LoadedFont>();
 
   /** 로드된 (family::style) 키 목록 (테스트·디버깅용) */
   get loadedKeys(): string[] {
-    return [...this.loaded.keys()];
+    return [...new Set([...this.loaded.values()].map((f) => `${f.family}::${f.style}`))];
+  }
+
+  private sourceKey(src: FontSource): string {
+    if (typeof src === 'string') return `url:${src}`;
+    let id = this.bytesIds.get(src);
+    if (id === undefined) {
+      id = this.nextBytesId++;
+      this.bytesIds.set(src, id);
+    }
+    return `bytes:${id}`;
   }
 
   private sourceBytes(src: FontSource, cacheName: string | undefined): Promise<Uint8Array> {
@@ -262,9 +296,18 @@ export class WebFontManager {
     for (const u of base) for (const [chunk, parent] of Object.entries(chunkParents)) if (parent === u.family) all.push({ family: chunk, style: u.style });
 
     const wanted = new Map<string, { family: string; style: string; src: FontSource; single: boolean }>();
+    const unknown = new Set<string>();
     for (const u of all) {
       const fam = config.families[u.family];
-      if (!fam) continue;
+      if (!fam) {
+        // 조용히 버리면 jsPDF가 그리기 시점에 times로 바꿔 그린다. 패밀리마다 한 번 경고한다.
+        // jsPDF 내장 표준 폰트(helvetica·times·courier·symbol·zapfdingbats)는 내려받지 않고 그대로 그리므로 경고하지 않는다 (문서 25).
+        if (!unknown.has(u.family) && !JSPDF_STANDARD_FAMILIES.has(u.family.toLowerCase())) {
+          unknown.add(u.family);
+          console.warn(`behavon-jspdfex: font="${u.family}" is not in the font config (families: ${Object.keys(config.families).join(', ') || 'none'}); jsPDF will substitute its default font`);
+        }
+        continue;
+      }
       const single = typeof fam === 'string' || fam instanceof Uint8Array;
       let style: string;
       let src: FontSource | undefined;
@@ -283,7 +326,8 @@ export class WebFontManager {
     const out = new Map<string, LoadedFont>();
     await Promise.all(
       [...wanted.values()].map(async (w) => {
-        let key = `${w.family}::${w.style}`;
+        const src = this.sourceKey(w.src);
+        let key = `${w.family}::${w.style}::${src}`;
         let font = this.loaded.get(key);
         if (!font) {
           let bytes = await this.sourceBytes(w.src, config.cacheStorageName);
@@ -292,10 +336,10 @@ export class WebFontManager {
             if (isVariableFont(bytes)) bytes = await this.instanceFor(w.src, bytes, style);
             else style = 'normal';
           }
-          key = `${w.family}::${style}`;
+          key = `${w.family}::${style}::${src}`;
           font = this.loaded.get(key);
           if (!font) {
-            font = { family: w.family, style, fileName: `${w.family}-${style}.ttf`, bytes, binary: bytesToBinaryString(bytes) };
+            font = loadedFont(w.family, style, bytes);
             this.loaded.set(key, font);
           }
         }
@@ -322,10 +366,13 @@ export class WebFontManager {
       this.measureDoc = new jsPDF({ unit: 'pt', format: 'a4' });
       this.installedInMeasure.clear();
     }
-    const missing = fonts.filter((f) => !this.installedInMeasure.has(`${f.family}::${f.style}`));
-    if (missing.length > 0) {
-      this.install(this.measureDoc, missing);
-      for (const f of missing) this.installedInMeasure.add(`${f.family}::${f.style}`);
+    // 같은 family::style에 다른 글꼴이 오면 다시 넣는다. jsPDF addFont는 그 이름을 새 글꼴에 다시 묶는다
+    for (const f of fonts) {
+      const key = `${f.family}::${f.style}`;
+      if (this.installedInMeasure.get(key) === f) continue;
+      this.measureDoc.addFileToVFS(f.fileName, f.binary);
+      this.measureDoc.addFont(f.fileName, f.family, f.style);
+      this.installedInMeasure.set(key, f);
     }
     return this.measureDoc;
   }

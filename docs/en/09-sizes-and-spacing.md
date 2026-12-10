@@ -61,7 +61,7 @@ You get one A4 page with 48 px of padding, a heading, and under it a fixed 200 Ã
 
 ## Options
 
-Size and spacing props of boxes (`Col`, `Row`, `ZBox`, `MultiCol`; `Grid` has all but `flex`; `Page` has only `gap` and padding):
+Size and spacing props of boxes (`Col`, `Row`, `ZBox`, `MultiCol`; `Grid` has all of them but ignores `flex` on its children; `Page` has only `gap` and padding):
 
 | Prop | Type | Default | What it does |
 | --- | --- | --- | --- |

@@ -134,7 +134,7 @@ function valueOf(col: TableColumnSpec, row: any, i: number): unknown {
 }
 
 function cellNode(col: TableColumnSpec, row: unknown, i: number, ctx: PdfRenderContext, props: TableProps): { node: PdfNode; bg: string | undefined } {
-  if (col.cell) return { node: col.cell(row, i), bg: typeof col.bg === 'string' ? col.bg : undefined };
+  if (col.cell) return { node: col.cell(row, i), bg: typeof col.bg === 'function' ? col.bg(valueOf(col, row, i), row, i) : col.bg };
   const raw = valueOf(col, row, i);
   const text = col.format ? col.format(raw, row, i) : raw === null || raw === undefined ? '' : String(raw);
   const color = typeof col.color === 'function' ? col.color(raw, row, i) : col.color;
@@ -168,7 +168,8 @@ function footerNode(col: TableColumnSpec, data: unknown[], props: TableProps, ct
 }
 
 function padsOf(col: TableColumnSpec): { padX: number; padY: number } {
-  const sp = normalizeSpacing({ p: col.p, px: col.px ?? DEFAULT_PAD_X, py: col.py ?? DEFAULT_PAD_Y });
+  // px/py 기본값은 p가 없을 때만 넣는다. 항상 넣으면 normalizeSpacing에서 px/py가 p를 덮어 열의 p가 무시된다.
+  const sp = normalizeSpacing({ p: col.p, px: col.px ?? col.p ?? DEFAULT_PAD_X, py: col.py ?? col.p ?? DEFAULT_PAD_Y });
   return { padX: sp.left, padY: sp.top };
 }
 
@@ -233,7 +234,9 @@ const tableImpl: NodeImpl<TableProps> = {
     const cached = ctx.layoutCache.get(node);
     if (!cached) return null;
     const d = cached.data as TableLayoutData;
-    return { head: node.props.repeatHeader === false ? 0 : d.headerH, items: d.rowHeights, gap: 0, foot: d.footerH, padTop: 0, padBottom: 0, cloneChrome: false };
+    // repeatHeader=false: 머리글은 첫 조각에만 그려지므로(paint의 showHeader) 높이도 첫 조각에만(padTop) 더한다
+    const once = node.props.repeatHeader === false;
+    return { head: once ? 0 : d.headerH, items: d.rowHeights, gap: 0, foot: d.footerH, padTop: once ? d.headerH : 0, padBottom: 0, cloneChrome: false };
   },
 
   paint(node, ctx, rect: Rect): void {

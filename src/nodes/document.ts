@@ -96,7 +96,10 @@ const pageImpl: NodeImpl<PageProps> = {
     return size;
   },
   paint(node, ctx: PdfRenderContext, rect: Rect): void {
-    paintBox(node as PdfNode<BoxProps>, ctx, rect);
+    // 각주가 있으면 measure의 c.maxH(= 용지 − 각주 높이)가 cached.size.h다. 자식은 그 높이 안에 놓고(justify/stretch가 각주를 덮지 않게), 배경·테두리는 용지 전체에 그린다.
+    const cached = ctx.layoutCache.get(node);
+    const content: Rect = cached && cached.size.h < rect.h - EPS ? { ...rect, h: cached.size.h } : rect;
+    paintBox(node as PdfNode<BoxProps>, ctx, content, rect);
   },
 };
 

@@ -177,6 +177,18 @@ function measureStackChildren(node: PdfNode<BoxProps>, ctx: PdfRenderContext, fr
   return { children, sizes, baselines };
 }
 
+/** align='baseline' 한 줄: 기준선(없으면 바닥)을 maxBaseline에 맞춘 뒤 가장 아래로 내려가는 자식의 바닥이 줄 높이다. placeLine과 같은 식. */
+function baselineLineHeight(indices: number[], sizes: Size[], baselines: Array<number | undefined>): { h: number; maxBaseline: number } {
+  let maxBaseline = 0;
+  for (const i of indices) maxBaseline = Math.max(maxBaseline, baselines[i] ?? (sizes[i] as Size).h);
+  let h = 0;
+  for (const i of indices) {
+    const s = sizes[i] as Size;
+    h = Math.max(h, maxBaseline - (baselines[i] ?? s.h) + s.h);
+  }
+  return { h, maxBaseline };
+}
+
 function packLines(sizes: Size[], innerW: number, gap: number): number[][] {
   const lines: number[][] = [];
   let cur: number[] = [];
@@ -200,6 +212,10 @@ export function measureBox(node: PdfNode<BoxProps>, ctx: PdfRenderContext, c: La
   const frame = frameOf(props, c);
   const gap = props.gap ?? 0;
   const { children, sizes, baselines } = measureStackChildren(node, ctx, frame, axis);
+  // align='baseline' Row: placeLine이 자식을 (maxBaseline - baseline_i)만큼 내리므로 줄 높이는 내려간 자식의 바닥까지,
+  // 보고하는 기준선은 첫 자식이 아니라 맞춰진 maxBaseline이다 (아니면 다음 형제와 겹치고 중첩 Row의 기준선이 어긋난다).
+  const baselineRow = axis === 'row' && (props.align ?? 'stretch') === 'baseline';
+  let rowBaseline: number | undefined;
 
   let content: Size;
   let lines: number[][] | null = null;
@@ -211,19 +227,33 @@ export function measureBox(node: PdfNode<BoxProps>, ctx: PdfRenderContext, c: La
     lines.forEach((line, li) => {
       const lineSizes = line.map((i) => sizes[i] as Size);
       const ls = measureStack(lineSizes, gap, 'row');
-      h += ls.h + (li > 0 ? rowGap : 0);
+      let lh = ls.h;
+      if (baselineRow) {
+        const b = baselineLineHeight(line, sizes, baselines);
+        lh = b.h;
+        if (li === 0) rowBaseline = b.maxBaseline;
+      }
+      h += lh + (li > 0 ? rowGap : 0);
       w = Math.max(w, ls.w);
     });
     content = { w, h };
   } else {
     content = measureStack(sizes, gap, axis);
+    if (baselineRow && sizes.length > 0) {
+      const b = baselineLineHeight(sizes.map((_, i) => i), sizes, baselines);
+      content = { w: content.w, h: b.h };
+      rowBaseline = b.maxBaseline;
+    }
   }
   const size = finishSize(node, props, ctx, c, content, frame.pad);
   const data: StackLayoutData = { pad: frame.pad, axis, children, childSizes: sizes, baselines, lines };
   let baseline: number | undefined;
   if (children.length > 0) {
-    const first = baselines[0];
-    if (first !== undefined) baseline = frame.pad.top + first;
+    if (rowBaseline !== undefined) baseline = frame.pad.top + rowBaseline;
+    else {
+      const first = baselines[0];
+      if (first !== undefined) baseline = frame.pad.top + first;
+    }
   }
   const result = baseline !== undefined ? { size, data, baseline } : { size, data };
   ctx.layoutCache.set(node, result);
@@ -284,7 +314,13 @@ interface Placed {
 /** 한 줄(또는 한 열)의 자식을 주축 분배·교차축 정렬로 배치한다. */
 /** 자식이 w/h를 명시했으면 align='stretch'가 그 축을 덮어쓰지 않는다. */
 export function hasFixed(node: PdfNode, key: 'w' | 'h'): boolean {
-  return (node.props as { w?: number; h?: number })[key] !== undefined;
+  const p = node.props as { w?: number; h?: number };
+  if (p[key] !== undefined) return true;
+  // 고유 크기를 가진 노드: CheckBox는 w 기본 18·h=w(문서 23), Image는 h를 늘 비율로 정하고 w·h 중 하나라도 있으면 w도 정한다(문서 19).
+  // 이들을 stretch로 늘리면 체크박스가 직사각형이 되고 이미지가 찌그러진다.
+  if (node.type === 'checkbox') return true;
+  if (node.type === 'image') return key === 'h' || p.w !== undefined || p.h !== undefined;
+  return false;
 }
 
 function placeLine(
@@ -353,11 +389,15 @@ export function boxBreakParts(node: PdfNode<BoxProps>, ctx: PdfRenderContext): B
   if (!cached) return null;
   const data = cached.data as StackLayoutData;
   if (data.axis !== 'col' || data.lines) return null;
+  const gap = node.props.gap ?? 0;
+  // h/minH로 자연 높이보다 커진 만큼은 마지막 조각 꼬리(foot)에 둔다. 아니면 쪼개질 때 그 높이가 사라져 통째 배치와 달라진다.
+  const natural = data.pad.top + measureStack(data.childSizes, gap, 'col').h + data.pad.bottom;
+  const extra = Math.max(0, cached.size.h - natural);
   return {
     head: 0,
     items: data.childSizes.map((s) => s.h),
-    gap: node.props.gap ?? 0,
-    foot: 0,
+    gap,
+    foot: extra,
     padTop: data.pad.top,
     padBottom: data.pad.bottom,
     cloneChrome: node.props.boxBreak === 'clone',
@@ -405,7 +445,10 @@ function paintBoxSlice(node: PdfNode<BoxProps>, ctx: PdfRenderContext, rect: Rec
   });
 }
 
-export function paintBox(node: PdfNode<BoxProps>, ctx: PdfRenderContext, rect: Rect): void {
+/**
+ * @param chromeRect 배경·테두리·클립을 그릴 영역. 생략하면 rect. Page가 각주 영역을 뺀 rect로 자식을 놓으면서 외형은 용지 전체에 그릴 때 쓴다.
+ */
+export function paintBox(node: PdfNode<BoxProps>, ctx: PdfRenderContext, rect: Rect, chromeRect: Rect = rect): void {
   const cached = ctx.layoutCache.get(node);
   if (!cached) throw new Error(`behavon-jspdfex: paint before measure (${node.type})`);
   const data = cached.data as StackLayoutData;
@@ -415,7 +458,7 @@ export function paintBox(node: PdfNode<BoxProps>, ctx: PdfRenderContext, rect: R
     paintBoxSlice(node, ctx, rect, data, slice);
     return;
   }
-  paintBoxChrome(props, ctx, rect, () => {
+  paintBoxChrome(props, ctx, chromeRect, () => {
     const inner = innerRect(rect, data.pad);
     const paintPlaced = (placed: Placed[], line: Rect) => {
       for (const p of placed) paintNode(data.children[p.index] as PdfNode, ctx, p.rect);
@@ -424,7 +467,8 @@ export function paintBox(node: PdfNode<BoxProps>, ctx: PdfRenderContext, rect: R
     if (data.lines) {
       const gap = props.gap ?? 0;
       const rowGap = props.rowGap ?? gap;
-      const lineHeights = data.lines.map((line) => measureStack(line.map((i) => data.childSizes[i] as Size), gap, 'row').h);
+      const baselineRow = (props.align ?? 'stretch') === 'baseline';
+      const lineHeights = data.lines.map((line) => (baselineRow ? baselineLineHeight(line, data.childSizes, data.baselines).h : measureStack(line.map((i) => data.childSizes[i] as Size), gap, 'row').h));
       const order = props.wrap === 'reverse' ? [...data.lines.keys()].reverse() : [...data.lines.keys()];
       let y = inner.y;
       for (const li of order) {

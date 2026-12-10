@@ -104,7 +104,7 @@ const bytes = await renderPdfToBytes(Document({ title: 'x' }, Page({ p: 40 }, Te
 | 쇼케이스 A | [`examples/showcases/saas-executive-report`](./examples/showcases/saas-executive-report) | 경영진용 SaaS 보고서: 8열 메타 그리드, KPI 카드, 벡터 시계열/도넛 차트, 15열 지연 시간 표 |
 | 쇼케이스 B | [`examples/showcases/enterprise-invoice-statement`](./examples/showcases/enterprise-invoice-statement) | B2B 거래명세서 5/18/120건, 직인 오버레이, JSON 템플릿 |
 | 쇼케이스 C | [`examples/showcases/memory-stress-and-worker-bench`](./examples/showcases/memory-stress-and-worker-bench) | 10쪽 스트레스 리포트, Heap 벤치, 모듈 Worker |
-| 샘플 01–11 | [`examples/samples`](./examples/samples) | 실제 문서 양식을 가상 내용과 코드 생성 이미지로 재현: 상표 지침, 권리 안내 포스터, 연구 브리프, 윤리 성명서, 신원 확인 체크리스트 폼, 입법조사 보고서, 의료 확인서 폼, 11×17 포스터, 미니멀 인보이스, 레시피 카드, 이력서 |
+| 샘플 01–11 | [`examples/samples`](./examples/samples) | 실제 문서 양식을 가상 내용과 코드 생성 이미지로 재현: 상표 지침, 이용자 헌장 포스터, 연구 브리프, 공급망 보고서, 우선순위 체크리스트 폼, 입법조사 보고서, 의료 확인서 폼, 11×17 포스터, 미니멀 인보이스, 레시피 카드, 이력서 |
 
 전체 목록은 [docs/ko/examples-catalog.md](./docs/ko/examples-catalog.md)를 보세요.
 

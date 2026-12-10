@@ -592,7 +592,7 @@ export function buildExecutiveReport(data: ReportData, variant?: PaperVariant, l
               { header: S.inc.date, field: 'date', w: 90, size: 10, color: 'muted' },
               { header: S.inc.region, field: 'region', w: 'auto', size: 10 },
               { header: S.inc.service, field: 'service', w: 'auto', size: 10 },
-              { header: S.inc.minutes, field: 'minutes', w: 60, size: 10, align: 'right', color: (v: number) => (v > 20 ? 'danger' : 'text') },
+              { header: S.inc.minutes, field: 'minutes', w: 'auto', size: 10, align: 'right', color: (v: number) => (v > 20 ? 'danger' : 'text') },
               { header: S.inc.impact, field: 'impact', w: '1fr', size: 10 },
             ]}
           />

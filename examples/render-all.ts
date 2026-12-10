@@ -7,7 +7,7 @@
  *  - Node에는 canvas가 없어 래스터 SVG 폴백은 1×1 투명 PNG로 대체한다(벡터 SVG·PNG 이미지는 그대로).
  *  - 용지는 플레이그라운드 기본값(A4 · pt · 세로). Page가 paper를 직접 지정한 예제는 그 값을 따른다.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { renderPdfToBytes, measurePdf, disposeFontCache, type RenderPdfConfig, type SvgAdapter } from 'behavon-jspdfex';
 import 'behavon-jspdfex/woff2';
@@ -25,9 +25,16 @@ const PNG_1x1 = Uint8Array.from(
 );
 const noRaster: SvgAdapter = { async rasterize() { return PNG_1x1; }, reset() {} };
 
+/** 진단이 의도된 예제와 그 진단 코드. 여기 없는 예제가 진단을 내거나 코드가 다르면 종료 코드 1 (넘치는 예제가 Pages에 올라가지 않게) */
+const EXPECTED_DIAG: Record<string, string[]> = JSON.parse(
+  readFileSync(fileURLToPath(new URL('./expected-diagnostics.json', import.meta.url)), 'utf8'),
+);
+
 async function main() {
   const rows: string[] = ['| id | lang | title | pages | size | diagnostics |', '| --- | --- | --- | ---: | ---: | --- |'];
   const entries: Array<{ id: string; lang: Lang; title: string; pages: number; kb: string; diag: string }> = [];
+  const manifest: Array<{ id: string; lang: Lang; pages: number; diagnostics: number; codes: string[] }> = [];
+  const unexpected: string[] = [];
   for (const lang of LANGS) mkdirSync(`${OUT}${lang}/`, { recursive: true });
   for (const ex of examples) for (const lang of LANGS) {
     const cfg: RenderPdfConfig = {
@@ -41,13 +48,19 @@ async function main() {
     const m = await measurePdf(tree, cfg);
     const bytes = await renderPdfToBytes(tree, cfg);
     writeFileSync(`${OUT}${lang}/${ex.id}.pdf`, bytes);
-    const codes = [...new Set(m.diagnostics.map((d) => d.code))].join(', ');
+    const codeList = [...new Set(m.diagnostics.map((d) => d.code))].sort();
+    const codes = codeList.join(', ');
+    const want = (EXPECTED_DIAG[ex.id] ?? []).join(', ');
+    if (codes !== want) unexpected.push(`${ex.id} [${lang}]: diagnostics "${codes}" (expected "${want}")`);
+    manifest.push({ id: ex.id, lang, pages: m.pageCount, diagnostics: m.diagnostics.length, codes: codeList });
     const diag = `${m.diagnostics.length}${codes ? ` (${codes})` : ''}`;
     rows.push(`| [${ex.id}](./${lang}/${ex.id}.pdf) | ${lang} | ${ex.title[lang]} | ${m.pageCount} | ${(bytes.length / 1024).toFixed(0)} KB | ${diag} |`);
     entries.push({ id: ex.id, lang, title: ex.title[lang], pages: m.pageCount, kb: `${(bytes.length / 1024).toFixed(0)} KB`, diag });
     console.log(`${ex.id} [${lang}]: ${m.pageCount}p ${(bytes.length / 1024).toFixed(0)}KB diag=${m.diagnostics.length}`);
   }
   disposeFontCache();
+  // 브라우저 검사(scripts/browser-app-check.mjs)가 화면의 페이지 수·진단을 이 Node 결과와 대조한다
+  writeFileSync(`${OUT}manifest.json`, JSON.stringify(manifest, null, 2));
   writeFileSync(
     `${OUT}README.md`,
     [
@@ -87,6 +100,11 @@ async function main() {
       '',
     ].join('\n'),
   );
+  if (unexpected.length > 0) {
+    console.error(`\n${unexpected.length} example render(s) with unexpected diagnostics (see examples/expected-diagnostics.json):`);
+    for (const u of unexpected) console.error(`  ${u}`);
+    process.exitCode = 1;
+  }
 }
 
 main().catch((e) => {

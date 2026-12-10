@@ -41,6 +41,8 @@ export class DiagnosticsCollector {
   readonly items: LayoutDiagnostic[] = [];
   /** 현재 측정 중인 페이지 (1-based). 세션이 갱신한다. */
   page = 0;
+  /** true면 report를 무시한다 (Paint 중 머리글·바닥글 재측정처럼 레이아웃 패스에서 이미 보고된 것을 다시 세지 않게). */
+  muted = false;
   private readonly paths = new WeakMap<PdfNode, string>();
   private readonly overflowed = new WeakSet<PdfNode>();
   private readonly reported = new WeakMap<PdfNode, Set<LayoutDiagnosticCode>>();
@@ -64,6 +66,7 @@ export class DiagnosticsCollector {
   }
 
   report(code: LayoutDiagnosticCode, node: PdfNode, measuredSize: number, limitSize: number): LayoutDiagnostic | null {
+    if (this.muted) return null;
     // 같은 노드가 다른 폭으로 재측정돼도 (노드, 코드) 1건만 남긴다
     const seen = this.reported.get(node) ?? new Set<LayoutDiagnosticCode>();
     if (seen.has(code)) return null;

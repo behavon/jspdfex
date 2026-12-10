@@ -208,12 +208,13 @@ function layoutFlow(flow: PdfNode<FlowProps>, env: LayoutEnv, pages: LaidPage[])
   const colGap = props.colGap ?? 24;
   const widths = resolveTracks(tracks, contentW, colGap);
   const colCount = widths.length;
-  const firstColW = widths[0] as number;
+  // 비균등 단(cols="2fr 1fr")은 가장 좁은 단 폭으로 계획한다 (넓은 단에서 재측정하면 높이가 같거나 작아져 넘치지 않는다; MultiCol과 같은 규칙)
+  const planColW = Math.min(...widths);
   let sectionTitle = props.sectionTitle;
   let flowPage = 0;
 
   // header/footer 높이는 자릿수가 바뀌어도 거의 같으므로 임시 info로 1회 측정한다
-  const probeInfo: PageStampInfo = { page: pages.length + 1, totalPages: 999, flowPage: 1, ...(sectionTitle ? { sectionTitle } : {}) };
+  const probeInfo: PageStampInfo = { page: pages.length + 1, totalPages: 999, flowPage: 1, ...(sectionTitle !== undefined ? { sectionTitle } : {}) };
   const headerNode = buildInfoNode(props.header, probeInfo);
   const footerNode = buildInfoNode(props.footer, probeInfo);
   const headerH = headerNode ? measureNode(headerNode, ctx, { maxW: contentW, maxH: pageH, stretchW: true }).h : 0;
@@ -221,13 +222,17 @@ function layoutFlow(flow: PdfNode<FlowProps>, env: LayoutEnv, pages: LaidPage[])
   const contentTop = m.top + headerH;
   const contentBottom = pageH - m.bottom - footerH;
   const fullH = Math.max(0, contentBottom - contentTop);
+  if (fullH <= EPS) {
+    throw new Error(`behavon-jspdfex: <Flow> has no content height: margin + header (${Math.round(contentTop)}px) + footer (${Math.round(pageH - contentBottom)}px) fill the ${Math.round(pageH)}px page`);
+  }
 
-  // 블록 측정 (문서 순서 = 각주 번호 순서)
+  // 블록 측정 (문서 순서 = 각주 번호 순서). 진단 페이지는 이 Flow의 첫 페이지로 둔다 (0이나 앞 Page 번호가 남지 않게).
+  ctx.diagnostics.page = pages.length + 1;
   const kids = flow.children.filter((c): c is PdfNode => typeof c !== 'string');
   const blocks: FlowBlock[] = kids.map((k) => {
     if (k.type === 'pagebreak') return makeBlock(k, 0, null, 0, ctx);
     const spanAll = (k.props as { span?: unknown }).span === 'all' || colCount === 1;
-    const w = spanAll ? contentW : firstColW;
+    const w = spanAll ? contentW : planColW;
     const s = measureNode(k, ctx, { maxW: w, maxH: fullH, stretchW: true });
     const fn = footnotesIn(k, null, ctx);
     let footH = 0;
@@ -256,17 +261,20 @@ function layoutFlow(flow: PdfNode<FlowProps>, env: LayoutEnv, pages: LaidPage[])
     flowPage++;
     ctx.docState.currentPage = number;
     ctx.diagnostics.page = number;
-    const info: PageStampInfo = { page: number, totalPages: 0, flowPage, ...(sectionTitle ? { sectionTitle } : {}) };
+    const info: PageStampInfo = { page: number, totalPages: 0, flowPage, ...(sectionTitle !== undefined ? { sectionTitle } : {}) };
 
     // 각주 높이 수렴 루프
     let footH = 0;
+    let need = 0;
     let result: { items: PlacedItem[]; cursor: Cursor; dividers: LaidPage['colDividers']; entries: Array<{ n: number; node: PdfNode }> } | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       result = fillPage(blocks, cursor, contentX, contentTop, contentBottom - footH, contentW, widths, colGap, gap, props.fill ?? 'sequential', onForced, ctx, props.colDivider);
-      const need = result.entries.length > 0 ? measureNode(footnoteBlock(result.entries, ctx) as PdfNode, ctx, { maxW: contentW, maxH: pageH, stretchW: true }).h : 0;
+      need = result.entries.length > 0 ? measureNode(footnoteBlock(result.entries, ctx) as PdfNode, ctx, { maxW: contentW, maxH: pageH, stretchW: true }).h : 0;
       if (need <= footH + EPS) break;
       footH = need;
     }
+    // 예약(footH)보다 실제 각주가 작아졌으면 각주 상자를 실제 높이로 줄여 바닥글 바로 위에 붙인다 (콘텍츠는 더 큰 예약으로 배치됐으므로 겹치지 않는다)
+    footH = Math.min(footH, need);
     const r = result as NonNullable<typeof result>;
     for (const it of r.items) assignPages(it.node, it.slice, number, ctx);
     const footnotes = r.entries.length > 0 ? footnoteBlock(r.entries, ctx) : null;

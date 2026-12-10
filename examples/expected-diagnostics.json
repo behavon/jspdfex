@@ -1,0 +1,5 @@
+{
+  "//": "Examples whose diagnostics are intentional (diagnostic codes, sorted). Every other example must render with no diagnostics. Read by examples/render-all.ts and scripts/browser-app-check.mjs.",
+  "guide-31-overflow-diagnostics": ["BOX_VERTICAL_OVERFLOW", "HORIZONTAL_OVERFLOW"],
+  "02-typography-richtext-webfonts": ["BOX_VERTICAL_OVERFLOW"]
+}

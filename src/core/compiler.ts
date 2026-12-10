@@ -93,6 +93,8 @@ export interface DocumentState {
   pendingLinks: PendingLink[];
   /** 문서 전체 각주 일련번호 */
   footnoteSeq: number;
+  /** <Footnote> 노드 → 확정된 번호 (재측정 시 재사용; 렌더마다 새로 만든다) */
+  footnoteNumbers: WeakMap<PdfNode, number>;
   /** Text 노드 → 그 안의 각주 (번호, 내용 노드) */
   footnotes: Map<PdfNode, FootnoteEntry[]>;
   /** 분할 Paint 중인 노드의 조각 */
@@ -113,6 +115,7 @@ export function createDocumentState(): DocumentState {
     idPages: new Map(),
     pendingLinks: [],
     footnoteSeq: 0,
+    footnoteNumbers: new WeakMap(),
     footnotes: new Map(),
     slices: new WeakMap(),
   };

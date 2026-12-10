@@ -71,6 +71,10 @@ const sparklineImpl: NodeImpl<SparklineProps> = {
     const { doc, coords } = ctx;
     let lo = p.min ?? Math.min(...data, ...(p.band ?? []));
     let hi = p.max ?? Math.max(...data, ...(p.band ?? []));
+    // min만(또는 max만) 줘서 데이터가 전부 범위 밖이면 hi<lo가 되어 축이 뒤집힌다. 주어진 쪽을 지키고 반대쪽을 당긴다.
+    if (p.max === undefined) hi = Math.max(hi, lo);
+    if (p.min === undefined) lo = Math.min(lo, hi);
+    if (hi < lo) [lo, hi] = [hi, lo];
     if (hi - lo < 1e-9) {
       hi += 1;
       lo -= 1;

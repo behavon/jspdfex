@@ -33,9 +33,11 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
 /** WOFF 1.0 컨테이너를 표준 sfnt(TrueType) 바이트로 복원한다. */
 export async function unpackWoff(woff: Uint8Array): Promise<Uint8Array> {
   if (detectFontFormat(woff) !== 'woff') throw new Error('behavon-jspdfex: not a WOFF 1.0 file');
+  if (woff.length < 44) throw new Error(`behavon-jspdfex: WOFF file is truncated (${woff.length} bytes, header needs 44)`);
   const dv = new DataView(woff.buffer, woff.byteOffset, woff.byteLength);
   const flavor = dv.getUint32(4);
   const numTables = dv.getUint16(12);
+  if (woff.length < 44 + numTables * 20) throw new Error(`behavon-jspdfex: WOFF file is truncated (${woff.length} bytes, directory of ${numTables} tables needs ${44 + numTables * 20})`);
   const tables: Array<{ tag: number; checksum: number; data: Uint8Array }> = [];
   for (let i = 0; i < numTables; i++) {
     const o = 44 + i * 20;
@@ -44,6 +46,7 @@ export async function unpackWoff(woff: Uint8Array): Promise<Uint8Array> {
     const compLength = dv.getUint32(o + 8);
     const origLength = dv.getUint32(o + 12);
     const checksum = dv.getUint32(o + 16);
+    if (offset + compLength > woff.length) throw new Error(`behavon-jspdfex: WOFF table ${TAG(woff, o)} lies outside the file (${offset}+${compLength} > ${woff.length})`);
     const raw = woff.subarray(offset, offset + compLength);
     const data = compLength < origLength ? await inflate(raw) : raw;
     if (data.length !== origLength) throw new Error(`behavon-jspdfex: WOFF table ${TAG(woff, o)} length mismatch (${data.length} != ${origLength})`);

@@ -42,7 +42,7 @@ You get one A4 page with a heading and four paragraphs in two equal columns, 24 
 
 ## Step by step
 
-1. **Set the columns with `cols`.** `cols={2}` makes two equal columns. The same track syntax as `Grid` is accepted: `"1fr 1fr 1fr"`, `"repeat(3, 1fr)"`, or an array. `auto` tracks count as `1fr`. Prefer equal tracks for text: blocks are measured at the first column's width, so text in a narrower column can come out taller than planned.
+1. **Set the columns with `cols`.** `cols={2}` makes two equal columns. The same track syntax as `Grid` is accepted: `"1fr 1fr 1fr"`, `"repeat(3, 1fr)"`, or an array. `auto` tracks count as `1fr`. Prefer equal tracks for text. With unequal tracks, the layout is planned at the narrowest column's width, and a whole block placed in a wider column is measured again at that column's width before it is drawn. A wider column can end with empty space at the bottom, but columns never overlap.
 
 2. **Space the columns.** `colGap` is the horizontal space between columns (default 24). `gap` is the vertical space between blocks inside a column (default 0). `colDivider` draws a line in the middle of every column gap, using the border string form from [Background, border and radius](./10-background-border-radius.md):
 
@@ -109,7 +109,7 @@ Props on a child of `MultiCol` or `Flow`:
 - **A `MultiCol` inside a `Flow` reports an overflow and runs off the page.** A `MultiCol` is one block that cannot be split across pages. For text longer than a page, use `cols` on the `Flow` instead.
 - **`span="all"` does nothing.** There is only one column (`cols={1}` or no `cols` on the `Flow`). `span` only matters with two or more columns.
 - **The right column is much shorter.** The `MultiCol` has `h`, so it fills sequentially. Remove `h` or set `fill="balance"`.
-- **Text in the narrow column overflows its band.** Tracks are unequal, such as `"2fr 1fr"`, and blocks were measured at the first column's width. Use equal tracks for text.
+- **A wide column ends with empty space.** Tracks are unequal, such as `"2fr 1fr"`, so the layout was planned at the narrowest column's width. Use equal tracks for text.
 - **The last page of a `Flow` has a full left column and an almost empty right one.** `Flow` fills sequentially by default. Add `fill="balance"`; it balances the final band, where the text ends.
 
 ## Try it

@@ -8,8 +8,10 @@ import {
   parseUnicodeRange, parseFontFaceSrc, styleKeyOf, scanPageFontFaces, fromPageConfig, collectCodePoints,
   type DocumentLike, type StyleSheetLike, type CssRuleLike,
 } from 'behavon-jspdfex';
-import 'behavon-jspdfex/woff2';
+import { installWoff2 } from 'behavon-jspdfex/woff2';
+import { brotliDecompressSync } from 'node:zlib';
 import { latin1 } from './helpers';
+import { inBrowser } from './isolated';
 
 const fx = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 
@@ -56,10 +58,16 @@ const SERVED: Record<string, string> = {
 
 const realFetch = globalThis.fetch;
 const realDocument = (globalThis as { document?: unknown }).document;
+const addedStyles: HTMLStyleElement[] = [];
 afterEach(() => {
   globalThis.fetch = realFetch;
-  if (realDocument === undefined) delete (globalThis as { document?: unknown }).document;
-  else (globalThis as { document?: unknown }).document = realDocument;
+  // 브라우저의 document는 바꿀 수 없으므로 바꾼 적이 있을 때만(Node 스텁) 되돌린다
+  if ((globalThis as { document?: unknown }).document !== realDocument) {
+    if (realDocument === undefined) delete (globalThis as { document?: unknown }).document;
+    else (globalThis as { document?: unknown }).document = realDocument;
+  }
+  for (const s of addedStyles.splice(0)) s.remove();
+  installWoff2();
   fontManager.dispose();
 });
 
@@ -123,7 +131,7 @@ describe('scanPageFontFaces / fromPageConfig', () => {
     expect(fromPageConfig(Document({ children: [Page({ children: [Text({ children: ['x'] })] })] }), scanPageFontFaces(only))).toBeNull();
   });
 
-  it("DOM이 없으면 'from-page'는 명확한 오류", () => {
+  it.skipIf(inBrowser)("DOM이 없으면 'from-page'는 명확한 오류", () => {
     delete (globalThis as { document?: unknown }).document;
     expect(() => resolveWebFonts('from-page', Document({ children: [Page({ children: [] })] }))).toThrow(/needs a DOM/);
   });
@@ -131,19 +139,47 @@ describe('scanPageFontFaces / fromPageConfig', () => {
 
 describe("렌더 — webFonts: 'from-page'", () => {
   it('교집합 청크(라틴 .woff→실제 woff2 바이트, 한글 .woff2)만 fetch하고 두 폰트를 임베드한다', async () => {
+    // Node: DocumentLike 스텁(PAGE). 브라우저: 실제 document.styleSheets(CSSOM)에 같은 @font-face를 인라인 <style>로 넣는다.
+    // 인라인 시트의 상대 URL은 문서 주소 기준으로 풀리므로, 서빙 표도 그 기준으로 만든다.
+    const base = inBrowser ? new URL('./', document.baseURI).href : 'https://app.example.com/assets/';
+    const served: Record<string, string> = inBrowser
+      ? Object.fromEntries(
+          Object.entries({
+            'sub-latin.woff': 'pretendard-latin.woff2',
+            'sub-latin.woff2': 'pretendard-latin.woff2',
+            '../fonts/sub-hangul.woff2': 'pretendard-hangul.woff2',
+            'sub-greek.woff2': 'pretendard-sub-null.woff2',
+            'sub-bold.ttf': 'pretendard-sub.ttf',
+          }).map(([rel, file]) => [new URL(rel, base).href, file]),
+        )
+      : SERVED;
     const fetched: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
       fetched.push(url);
-      const file = SERVED[url];
+      const file = served[url];
       if (!file) return new Response(null, { status: 404 });
       return new Response(fx(file) as BodyInit, { status: 200 });
     }) as typeof fetch;
-    (globalThis as { document?: unknown }).document = PAGE;
+    if (inBrowser) {
+      // 브라우저에는 기본 Brotli 해제기가 없다: 문서(docs/ko/27)대로 decodeBrotli를 주입한다
+      installWoff2({ decodeBrotli: (b) => new Uint8Array(brotliDecompressSync(b)) });
+      const decl = (r: CssRuleLike, n: string) => r.style!.getPropertyValue(n);
+      const prop = (r: CssRuleLike, n: string) => (decl(r, n) ? `${n}: ${decl(r, n)}; ` : '');
+      const style = document.createElement('style');
+      style.textContent = Array.from(PAGE.styleSheets[0]!.cssRules as ArrayLike<CssRuleLike>)
+        .filter((r) => r.type === 5)
+        .map((r) => `@font-face { ${prop(r, 'font-family')}${prop(r, 'font-weight')}${prop(r, 'font-style')}${prop(r, 'src')}${prop(r, 'unicode-range')}}`)
+        .join(' ');
+      document.head.appendChild(style);
+      addedStyles.push(style);
+    } else {
+      (globalThis as { document?: unknown }).document = PAGE;
+    }
 
     const tree = Document({ children: [Page({ p: 40, children: [Text({ size: 18, children: ['한글 폰트 Report 2026'] })] })] });
     const bytes = await renderPdfToBytes(tree, { webFonts: 'from-page', paper: { unit: 'pt', format: 'a4', compress: false } });
-    expect(fetched.sort()).toEqual(['https://app.example.com/assets/sub-latin.woff', 'https://app.example.com/fonts/sub-hangul.woff2']);
+    expect(fetched.sort()).toEqual([new URL('sub-latin.woff', base).href, new URL('../fonts/sub-hangul.woff2', base).href].sort());
     expect(fontManager.loadedKeys.sort()).toEqual(['Sub#u1::normal', 'Sub::normal']);
     const s = latin1(bytes);
     expect((s.match(/\/FontFile2/g) ?? []).length).toBe(2);

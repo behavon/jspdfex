@@ -1,8 +1,8 @@
 /**
  * Sample 03 — 연구 브리프 (A4, 표지 + 판권 + 감사의 글 + 본문 다수 쪽)
  *
- * 재현한 양식: 두 기관 로고가 양 끝에 놓인 표지, 오른쪽 정렬 제목/부제, 표지 하단을 가득 채우는 아트워크(세로 캡션 대신 작은 크레딧), 판권 쪽, 주황 대제목 "감사의 글",
- * 주요 결과 쪽(큰 숫자 + 차트), 지역별 표, 방법론·한계, 각주. 기관·주제·수치·아트워크는 전부 새로 만들었다 (가상의 "도시 열섬 연구 브리프").
+ * 쪽 구성: 두 기관 로고가 양 끝에 놓인 표지, 오른쪽 정렬 제목/부제, 표지 하단을 가득 채우는 아트워크(작은 크레딧), 판권 쪽, 주황 대제목,
+ * 주요 결과 쪽(큰 숫자 + 차트), 권역별 표, 조사 설계·약점, 각주. 기관·주제·문장·수치·아트워크는 전부 새로 만들었다 (가상의 "호수 관측 브리프").
  *  - 표지 아트워크는 makePng() 값 잡음으로 그린 추상 수채 느낌 이미지 (원본 그림 미사용)
  *  - 차트는 barChartSvg/lineChartSvg/stackedBarSvg (벡터), 본문은 <Flow>에 Section 북마크
  *  - 표지는 고정 <Page>라 designHeight(variant)로 아트워크 높이를 계산한다
@@ -22,214 +22,214 @@ const LOGO_B = logoSvg('UD', ORANGE);
 // ---------------------------------------------------------------------------
 
 const KO = {
-  docTitle: '도시 열섬 2025 — 전국 36개 도시의 야간 기온 격차 추정',
-  docAuthor: '한울 기후연구소 · 도시데이터랩',
-  runTitle: '도시 열섬 2025',
+  docTitle: '호수 관측 브리프 2025 — 36개 호수의 질소 농도와 녹조 경보',
+  docAuthor: '하연 호수과학센터 · 샘물데이터랩',
+  runTitle: '호수 관측 브리프 2025',
   cover: {
-    orgA: '한울 기후연구소',
-    orgASub: 'Haneul Climate Research Institute',
-    orgB: '도시데이터랩',
-    orgBSub: 'Urban Data Lab',
-    title: '도시 열섬 2025',
-    subtitle: '전국 36개 도시의 야간 기온 격차와\n열대야 일수에 관한 전국 추정',
-    artCredit: '표지 이미지: 코드로 생성한 값 잡음 수채 패턴 (examples/samples/shared.tsx makePng)',
-    brand: 'HCRI Research',
+    orgA: '하연 호수과학센터',
+    orgASub: 'Hayeon Centre for Lake Science',
+    orgB: '샘물데이터랩',
+    orgBSub: 'Upwell Data Lab',
+    title: '호수 관측 브리프 2025',
+    subtitle: '질소·녹조·호안 완충 식생대를 다룬\n36개 호수 격년 조사, 2015–2025',
+    artCredit: '표지 그림: examples/samples/shared.tsx의 makePng()가 값 잡음으로 그린 절차적 번짐 무늬',
+    brand: 'HCLS Research',
   },
   imprint: {
-    copyright: '© 2026 한울 기후연구소, 2026년 3월. 모든 권리 보유.',
-    contact: '연락처: 한울 기후연구소 연구분석실 · research@hcri.example',
-    citeLabel: '인용 제안:',
-    citation: '한울 기후연구소·도시데이터랩, 『도시 열섬 2025: 전국 36개 도시의 야간 기온 격차와 열대야 일수에 관한 전국 추정』 (한울 기후연구소 간행물, 2026).',
-    license1: '이 간행물은 출처를 밝히는 조건으로 교육 또는 비영리 목적에 한해 저작권자의 별도 허락 없이 전부 또는 일부를 어떤 형태로든 복제할 수 있습니다. 이 간행물을 출처로 사용하는 발행물의 사본을 한울 기후연구소에 보내 주시면 감사하겠습니다.',
-    license2: '판매 또는 그 밖의 상업적 목적으로는 저작권자의 사전 서면 허락 없이 이 간행물을 사용할 수 없습니다. 그러한 허락의 신청과 복제의 목적·범위에 관한 문의는 위 연락처로 보내 주십시오.',
-    disclaimerTitle: '면책',
-    disclaimer1: '이 간행물에 쓰인 명칭과 자료의 표현 방식은 어떤 지역·도시·구역 또는 그 당국의 법적 지위, 또는 경계의 획정에 관한 두 기관의 어떠한 의견도 나타내지 않습니다. 본문에 포함된 외부 링크는 독자의 편의를 위한 것이며 접근 시점에 정확했습니다. 두 기관은 외부 웹사이트 내용의 지속적인 정확성을 책임지지 않습니다.',
-    disclaimer2: '이 간행물은 공식 편집을 거치지 않았습니다.',
-    feedback: '이 보고서에 관한 의견은 아래로 보내 주십시오.',
-    feedbackLines: ['한울 기후연구소 연구분석실', '서울특별시 영등포구 국제금융로 00', 'research@hcri.example'],
+    copyright: '© 2026 하연 호수과학센터·샘물데이터랩. 2026년 4월 펴냄.',
+    contact: '문의: 하연 호수과학센터 호수관측사업단 · lakewatch@hcls.example',
+    citeLabel: '인용 표기:',
+    citation: '하연 호수과학센터·샘물데이터랩 (2026). 『호수 관측 브리프 2025: 36개 담수호의 질소, 녹조, 호안 완충 식생대, 격년 조사 2015–2025』. HCLS 호수 관측 총서 제7호.',
+    license1: '이 브리프의 모든 수치는 공개 호수 대장에서 나왔으며, 누구나 사업 누리집에서 이 대장을 스프레드시트로 내려받을 수 있습니다. 대장에는 시료마다 채수일, 수심, 실험실 분석 묶음, 채수한 자원봉사 모임이 적혀 있습니다.',
+    license2: '인쇄 뒤에 오류를 찾으면 온라인본을 고치고 그 판의 마지막 쪽에 바뀐 내용을 적으며, 예전 판도 계속 내려받을 수 있게 둡니다. 그래야 앞서 인용한 사람이 자신이 인용한 글을 다시 찾을 수 있습니다.',
+    disclaimerTitle: '호수 코드에 관하여',
+    disclaimer1: '높은 수치가 지역 관광에 해가 될까 걱정한 자원봉사 모임의 요청에 따라, 이 브리프는 실제 호수 이름 대신 호수 코드를 씁니다. 코드는 조사 때마다 같으므로 이름을 밝히지 않고도 한 호수를 여러 해 동안 따라갈 수 있습니다. 다섯 권역은 이 조사를 위해 묶은 통계 구역입니다. 질소 값은 채수한 날 표층수의 상태만 나타내며, 그 물을 마셔도 되는지와는 관계가 없습니다.',
+    disclaimer2: '수치는 반올림해 합계가 딱 맞지 않을 수 있습니다.',
+    feedback: '정정 요청과 질문은 아래로 보내 주십시오.',
+    feedbackLines: ['하연 호수과학센터 호수관측사업단 (204호)', '하연시 호반구 갈대둑길 00', 'lakewatch@hcls.example'],
   },
   /** 권역 이름 (표·소제목·본문) */
-  regions: ['수도권', '충청권', '호남권', '영남권', '강원·제주'],
+  regions: ['북부 구릉', '서부 범람원', '중부 분지', '남동 해안', '도서 지역'],
   /** 차트 축 라벨용 짧은 권역 이름 */
-  regionsShort: ['수도권', '충청권', '호남권', '영남권', '강원·제주'],
+  regionsShort: ['북부', '서부', '중부', '남동', '도서'],
   ack: {
-    heading: '감사의 글',
-    intro: '이 연구 브리프는 한울 기후연구소 연구분석실과 도시데이터랩 도시환경팀이 공동으로 작성했습니다. 작업은 연구분석실장 직무대행 서지원과 도시환경팀장 박도윤의 감독 아래 이루어졌습니다.',
+    heading: '참여와 감사',
+    intro: '호수 관측 사업은 2015년 갈대둑 마을 주민 열두 명이 여름마다 같은 호숫가에서 물을 떠 보자고 모인 데서 시작했습니다. 지금은 하연 호수과학센터가 분석을, 샘물데이터랩이 주민 채수 네트워크 운영을 맡고 있으며, 이 브리프는 두 곳의 사람들이 함께 썼습니다.',
     credits: [
-      { title: '총괄 및 내용 구성:', names: ['서지원 (한울 기후연구소)', '박도윤 (도시데이터랩)', '최민서 (한울 기후연구소)'] },
-      { title: '분석 및 초안 작성:', names: ['강하린 (한울 기후연구소)'] },
-      { title: '데이터 및 추정치 산출:', names: ['오세현 (한울 기후연구소)', '임가은 (한울 기후연구소)', '정우진 (도시데이터랩)'] },
-      { title: '그래픽 디자인 및 제작:', names: ['한지우 (도시데이터랩)', '문예린 (한울 기후연구소)'] },
-      { title: '연구 지원:', names: ['배서윤 (도시데이터랩)', '송지호 (도시데이터랩)', '노아인 (한울 기후연구소)'] },
-      { title: '행정 지원:', names: ['유채원 (한울 기후연구소)'] },
+      { title: '사업 총괄 및 편집:', names: ['윤태오 (하연 호수과학센터)', '하서진 (샘물데이터랩)', '류다혜 (하연 호수과학센터)'] },
+      { title: '본문 및 통계:', names: ['전시우 (하연 호수과학센터)'] },
+      { title: '현장 및 실험실 자료:', names: ['구현아 (하연 호수과학센터)', '표준서 (하연 호수과학센터)', '안유나 (샘물데이터랩)'] },
+      { title: '조판, 차트, 표지 그림:', names: ['남규리 (샘물데이터랩)', '도하율 (하연 호수과학센터)'] },
+      { title: '자원봉사자 연락:', names: ['탁은비 (샘물데이터랩)', '옥다인 (샘물데이터랩)', '마준 (하연 호수과학센터)'] },
+      { title: '재무 및 물류:', names: ['차예슬 (하연 호수과학센터)'] },
     ],
-    contribTitle: '기여:',
-    contrib: '연구분석실은 36개 참여 도시의 기후·환경 담당 부서와 자동기상관측망 자료를 제공한 국가기상자료센터에 감사드립니다. 특히 심야 보행 조사에 참여한 시민 자원봉사자 1,140명에게 감사드립니다.',
-    reviewTitle: '검토 및 의견:',
-    review: '이 브리프는 두 기관 동료 다수의 전문성과 귀중한 의견에서 도움을 받았습니다. 외부 검토위원 세 분의 익명 검토도 큰 도움이 되었습니다.',
-    funding: '이 연구 브리프의 제작은 가상의 "도시회복력 기금"의 재정 지원으로 가능했습니다.',
+    contribTitle: '자료 협력:',
+    contrib: '2025년 조사의 시료는 36개 호수 주변 마을의 자원봉사자 640명이 채수일마다 오전 9시 전에 걷거나 노를 젓거나 자전거로 지점에 나가 떴습니다. 분석은 센터 실험실과, 장비 사용 시간을 무상으로 내준 대학 교육용 실험실 두 곳이 나누어 맡았습니다.',
+    reviewTitle: '외부 검토:',
+    review: '조사에 참여하지 않은 수문학자 두 명과 보건 간호사 한 명이 초안 전체를 읽고 알아보기 힘든 도표 몇 개를 짚어 주었습니다. 그 메모 덕분에 브리프가 한결 나아졌습니다.',
+    funding: '인쇄비와 자원봉사자 교통비는 가상의 "호숫가 공유재 신탁"이 보조금으로 댔습니다.',
   },
   key: {
-    heading: '주요 결과',
+    heading: '한눈에 보기',
     kpis: [
-      { value: '+3.1°C', label: '36개 도시 도심과 교외 간 여름밤 평균 기온 격차 (2025)' },
-      { value: '24일', label: '도심 관측점의 평균 열대야 일수. 교외 관측점보다 9일 많음' },
-      { value: '−0.8°C', label: '가로수 밀도 상위 25% 구역의 야간 기온 저감 효과 추정치' },
+      { value: '2.9 mg/L', label: '2025년 조사에서 36개 호수 여름철 표층수의 평균 총질소 농도' },
+      { value: '22일', label: '2025년 호수당 평균 녹조 경보 일수. 서부·도서 지역은 25일 초과' },
+      { value: '−0.6 mg/L', label: '유역 모임이 호안 완충 식생대를 심은 호수의 질소 감소 추정치' },
     ],
-    para: '2025년 여름(6–8월) 36개 도시의 도심 관측점은 같은 도시 교외 관측점보다 밤 평균 3.1°C 더 더웠습니다. 격차는 2020년 이후 매년 커졌으며, 수도권과 영남권의 대도시에서 가장 큽니다. 격차가 큰 도시일수록 열대야 일수와 심야 응급 이송 건수가 함께 늘어나는 경향이 확인되었습니다.',
-    footnote: '격차는 각 도시에서 도심(상업·업무 밀집 1km² 격자)과 교외(녹지율 30% 이상 격자) 관측점의 21시–06시 평균 기온 차이로 정의했다. 부록 A 참고.',
-    fig1: '그림 1. 권역별 야간 기온 격차 (°C, 2025)',
-    fig2: '그림 2. 격차 추이 2020–2025 (°C)',
+    para: '2025년 36개 호수의 여름철 평균 질소 농도는 2.9 mg/L로, 첫 조사인 2015년의 2.8 mg/L보다 조금 높았을 뿐입니다. 하지만 이 평평한 전국 수치 아래에서 권역들은 서로 다른 길을 갔습니다. 북부 구릉 호수는 조사 때마다 나아졌고 서부 범람원·남동 해안·도서 지역은 반대로 움직였습니다. 질소가 높은 호수일수록 경보 일수도 많았습니다.',
+    footnote: '총질소는 6월 1일–8월 31일 고정 지점의 수면 아래 0.5 m에서 뜬 시료로 측정했다. 호수 값은 그 호수 시료의 중앙값, 권역 값은 권역 내 호수 값의 평균이다. 호수별 시료 수는 부록 A.',
+    fig1: '그림 1. 권역별 평균 총질소 (mg/L, 2025)',
+    fig2: '그림 2. 조사 차수별 질소 (mg/L)',
   },
   s1: {
-    heading: '1. 배경과 질문',
-    p1: '도시 열섬은 건물과 포장면이 낮 동안 흡수한 열을 밤에 천천히 내놓으면서 도심이 주변보다 더워지는 현상입니다. 폭염 피해의 상당 부분이 낮이 아니라 밤에 누적되는 체온 부담에서 비롯되므로, 야간 격차는 공중보건 지표로서 중요합니다.',
-    h11: '1.1 연구 질문',
-    questions: ['36개 도시의 도심–교외 야간 기온 격차는 얼마이며 어떻게 변해 왔는가?', '격차는 열대야 일수·응급 이송·전력 수요와 어떤 관계가 있는가?', '가로수·옥상 녹화·투수성 포장 같은 완화 조치의 효과는 관측 자료에서 확인되는가?'],
+    heading: '1. 호수 질소가 중요한 까닭',
+    p1: '농경지, 잔디밭, 새는 정화조에서 씻겨 나온 질소는 늦여름 맑던 호수를 초록빛으로 바꾸는 조류의 먹이가 됩니다. 녹조 일부는 수영객·반려동물·가축을 앓게 하는 독소를 내고, 하류 정수장은 물 처리에 돈을 더 씁니다. 녹조는 몇 주 늦게 질소를 따라오므로 여름철 질소는 쓸 만한 조기 경보입니다.',
+    h11: '1.1 우리가 던진 질문',
+    questions: ['36개 호수의 여름철 질소는 여섯 차례 조사 동안 올랐는가 내렸는가, 그 답은 권역마다 다른가?', '질소가 높은 호수는 여름마다 녹조 경보 속에 보내는 날도 더 많은가?', '완충 식생대·갈대 습지·정화조 수리·피복 작물을 들인 유역에서 질소가 줄었음을 잴 수 있는가?'],
   },
   s2: {
-    heading: '2. 권역별 결과',
-    intro: '표 1은 권역별 평균 격차, 열대야 일수, 녹지율과 6년 추이를 요약합니다. 격차가 가장 큰 수도권은 녹지율이 가장 낮고, 격차가 가장 작은 강원·제주는 녹지율이 가장 높습니다.',
-    th: { region: '권역', cities: '도시 수', delta: '야간 격차 (°C)', nights: '열대야 (일)', green: '녹지율 (%)', trend: '추이 2020–25' },
-    caption: '표 1. 권역별 요약. 격차는 6–8월 21–06시 평균. 출처: 국가기상자료센터 AWS, 참여 도시 자체 관측망, 연구진 계산.',
-    regionPara: (region: string, cities: number, delta: string, nights: number) => `${region}의 ${cities}개 도시는 2025년 평균 ${delta}°C의 야간 격차를 보였으며, 도심 관측점의 열대야 일수는 ${nights}일이었다. `,
+    heading: '2. 권역별 현황',
+    intro: '표 1은 권역마다 호수 수, 평균 질소, 경보 일수, 완충 식생으로 덮인 호안 비율과 여섯 차례 추이를 정리합니다. 도서 지역은 완충 호안이 가장 적고 질소가 가장 높으며, 북부 구릉은 그 반대입니다.',
+    th: { region: '권역', lakes: '호수 수', delta: '질소 (mg/L)', alertDays: '경보 (일)', bufferPct: '완충 호안 (%)', trend: '추이 2015–25' },
+    caption: '표 1. 권역별 요약, 2025년 조사. 질소는 호수별 6–8월 중앙값의 권역 평균. 출처: 샘물데이터랩 주민 채수, HCLS 실험실 분석.',
+    regionPara: (region: string, lakes: number, delta: string, alertDays: number) => `${region}의 호수 ${lakes}곳은 2025년 조사에서 평균 ${delta} mg/L의 질소를 기록했고, 호수마다 평균 ${alertDays}일 녹조 경보가 내려졌다. `,
   },
   s3: {
-    heading: '3. 완화 조치의 효과',
-    intro: '36개 도시 가운데 14개 도시가 2021년 이후 가로수 확충·옥상 녹화·쿨루프 보조 사업 중 하나 이상을 시행했습니다. 그림 3은 사업 구역과 비사업 구역의 2025년 야간 기온 차이를 조치 유형별로 보여 줍니다.',
-    fig3: '그림 3. 조치 유형별 야간 기온 저감 추정치 (°C)',
-    measures: ['가로수', '옥상 녹화', '쿨루프', '투수 포장'],
-    footnote: '저감 추정치는 조치 구역과 같은 도시 안의 유사 밀도 비조치 구역을 짝지어 비교한 이중차분 추정치이며, 95% 신뢰구간은 부록 B에 수록했다.',
-    h31: '3.1 도시별 조치 구성',
-    p31: '그림 4는 조치를 시행한 14개 도시의 사업 예산 구성을 보여 줍니다. 가로수 확충이 전체의 절반 가까이를 차지합니다.',
-    legend: ['가로수 46%', '옥상 녹화 24%', '쿨루프 18%', '투수 포장 12%'],
+    heading: '3. 유역 모임이 시도한 조치',
+    intro: '2017년 이후 36개 호수 가운데 13곳의 유역 모임이 호안 완충대, 유입부 갈대 습지, 정화조 수리, 겨울 피복 작물 중 하나 이상에 돈을 댔습니다. 그림 3은 조치한 호수와 비슷한 미조치 호수의 2025년 질소를 견줍니다.',
+    fig3: '그림 3. 조치별 질소 감소 추정치 (mg/L)',
+    measures: ['호안 완충대', '유입부 갈대', '정화조 수리', '겨울 피복 작물'],
+    footnote: '각 감소량은 조치 호수의 2015–2025년 변화를 같은 권역에서 크기와 토지 이용이 비슷한 미조치 호수 두 곳의 변화와 견준 값이다. 짝짓기 규칙은 4.2절.',
+    h31: '3.1 조치별 지출 배분',
+    p31: '그림 4는 13개 유역 모임의 지출 합계를 조치별로 나눈 것입니다. 호안 완충대 몫이 가장 크지만 과반을 넘은 조치는 없습니다.',
+    legend: ['호안 완충대 38%', '유입부 갈대 29%', '정화조 수리 21%', '겨울 피복 작물 12%'],
   },
   s4: {
-    heading: '4. 방법론과 한계',
-    h41: '4.1 자료',
-    p41: '국가기상자료센터 자동기상관측망 412개 지점과 참여 도시 자체 관측망 1,086개 지점의 2020–2025년 시간별 기온 자료를 사용했습니다. 결측률 15%를 넘는 지점은 제외했습니다.',
-    h42: '4.2 격차 정의와 추정',
-    h43: '4.3 한계',
-    limits: ['관측점 배치가 도시마다 달라 격차의 절대 수준은 도시 간 직접 비교에 주의가 필요하다.', '완화 조치의 효과 추정은 관측 연구이므로 인과 해석에 한계가 있다.', '2020년 이전 자료는 자체 관측망이 없는 도시가 많아 장기 추세는 보수적으로 읽어야 한다.'],
+    heading: '4. 조사 설계와 약점',
+    h41: '4.1 시료',
+    p41: '자원봉사자들은 2025년 6–8월 36개 호수에서 표층 시료 1,338개를 떴고, 앞선 조사 때는 차수마다 980–1,300개를 떴습니다. 시료는 차게 두어 24시간 안에 실험실에 닿아야 했고, 늦은 시료는 버렸습니다.',
+    h42: '4.2 조치 호수와 미조치 호수 짝짓기',
+    h43: '4.3 약점',
+    limits: ['자원봉사자는 평일보다 주말에 더 자주 채수하므로 주중 폭우 뒤 짧게 치솟는 농도는 일부 호수에서 놓쳤을 수 있다.', '조치할 곳은 유역 모임이 골랐으므로 조치 호수는 우리가 볼 수 없는 면에서 미조치 호수와 다를 수 있다.', '도서 지역 호수 두 곳은 2019년에야 합류해 초기 추이 값은 더 적은 호수로 계산했다.'],
   },
   annex: {
-    bookmark: '부록 A. 도시 목록',
-    heading: '부록 A. 참여 도시와 관측점 수',
-    cityName: (code: string) => `도시 ${code}`,
-    th: { no: '#', city: '도시 (익명화)', region: '권역', pts: '관측점 수', delta: '격차 (°C)' },
-    note: '도시 이름은 참여 조건에 따라 익명화했다. 관측점 수는 2025년 기준 유효 지점 수.',
+    bookmark: '부록 A. 36개 호수',
+    heading: '부록 A. 조사 호수와 권역, 시료 수',
+    lakeName: (code: string) => `호수 ${code}`,
+    th: { no: '#', lake: '호수 (코드)', region: '권역', pts: '시료 수', delta: '질소 (mg/L)' },
+    note: '자원봉사 모임의 요청에 따라 호수는 코드로만 적었다. 시료 수는 실험실 점검을 통과한 2025년 유효 시료 수.',
   },
 };
 
 const EN: typeof KO = {
-  docTitle: 'Urban Heat Islands 2025 — Estimating the Night-time Temperature Gap across 36 Cities',
-  docAuthor: 'Haneul Climate Research Institute · Urban Data Lab',
-  runTitle: 'Urban Heat Islands 2025',
+  docTitle: 'Lake Watch Brief 2025 — Nitrogen and Algal Bloom Alerts in 36 Lakes',
+  docAuthor: 'Hayeon Centre for Lake Science · Upwell Data Lab',
+  runTitle: 'Lake Watch Brief 2025',
   cover: {
-    orgA: 'Haneul Climate Research Institute',
-    orgASub: '한울 기후연구소',
-    orgB: 'Urban Data Lab',
-    orgBSub: '도시데이터랩',
-    title: 'Urban Heat Islands 2025',
-    subtitle: 'A national estimate of the night-time temperature gap\nand tropical nights across 36 cities',
-    artCredit: 'Cover image: code-generated value-noise watercolour pattern (examples/samples/shared.tsx makePng)',
-    brand: 'HCRI Research',
+    orgA: 'Hayeon Centre for Lake Science',
+    orgASub: '하연 호수과학센터',
+    orgB: 'Upwell Data Lab',
+    orgBSub: '샘물데이터랩',
+    title: 'Lake Watch Brief 2025',
+    subtitle: 'A biennial survey of nitrogen, algal blooms and shoreline\nbuffer strips in 36 lakes, 2015–2025',
+    artCredit: 'Cover image: procedural bleed pattern drawn with value noise by makePng() in examples/samples/shared.tsx',
+    brand: 'HCLS Research',
   },
   imprint: {
-    copyright: '© 2026 Haneul Climate Research Institute, March 2026. All rights reserved.',
-    contact: 'Contact: Research and Analysis Division, Haneul Climate Research Institute · research@hcri.example',
-    citeLabel: 'Suggested citation:',
-    citation: 'Haneul Climate Research Institute and Urban Data Lab, Urban Heat Islands 2025: A National Estimate of the Night-time Temperature Gap and Tropical Nights across 36 Cities (Haneul Climate Research Institute publication, 2026).',
-    license1: 'This publication may be reproduced in whole or in part and in any form for educational or non-profit purposes without special permission from the copyright holder, provided that the source is acknowledged. The Haneul Climate Research Institute would appreciate receiving a copy of any publication that uses this publication as a source.',
-    license2: 'No use of this publication may be made for resale or any other commercial purpose without prior written permission from the copyright holder. Applications for such permission, with a statement of the purpose and extent of the reproduction, should be addressed to the contact above.',
-    disclaimerTitle: 'Disclaimer',
-    disclaimer1: 'The designations employed and the presentation of material in this publication do not imply the expression of any opinion whatsoever on the part of the two institutions concerning the legal status of any region, city or area or of its authorities, or concerning the delimitation of its boundaries. External links in the text are provided for the convenience of the reader and were accurate at the time of access. The two institutions take no responsibility for the continued accuracy of external website content.',
-    disclaimer2: 'This publication has not been formally edited.',
-    feedback: 'Comments on this report should be sent to:',
-    feedbackLines: ['Research and Analysis Division, Haneul Climate Research Institute', '00 Gukjegeumyung-ro, Yeongdeungpo-gu, Seoul', 'research@hcri.example'],
+    copyright: '© 2026 Hayeon Centre for Lake Science and Upwell Data Lab. Published April 2026.',
+    contact: 'Contact: Lake Watch Programme, Hayeon Centre for Lake Science · lakewatch@hcls.example',
+    citeLabel: 'How to cite:',
+    citation: 'Hayeon Centre for Lake Science and Upwell Data Lab (2026). Lake Watch Brief 2025: Nitrogen, Algal Blooms and Shoreline Buffer Strips in 36 Freshwater Lakes, Biennial Survey 2015–2025. HCLS Lake Watch Series No. 7.',
+    license1: 'Every number in this brief comes from the open lake register, which anyone can download as a spreadsheet from the programme website. The register lists each sample with its date, depth, laboratory batch and the volunteer group that drew it.',
+    license2: 'If we find an error after printing, we correct the online copy, record the change on the last page of that copy and keep the earlier version available, so anyone who quoted it can still find the text they quoted.',
+    disclaimerTitle: 'About the lake codes',
+    disclaimer1: 'At the request of volunteer groups who worried that a high reading could hurt local tourism, this brief uses lake codes in place of real lake names. Codes stay the same from survey to survey, so one lake can be followed over the years without being named. The five regions are statistical groupings made for this survey. A nitrogen value describes surface water on the sampling day only and says nothing about whether that water is safe to drink.',
+    disclaimer2: 'Figures are rounded, so totals may be slightly off.',
+    feedback: 'Please send corrections and questions to:',
+    feedbackLines: ['Lake Watch Programme (Room 204), Hayeon Centre for Lake Science', '00 Galdaedum-gil, Hoban-gu, Hayeon', 'lakewatch@hcls.example'],
   },
-  regions: ['Capital Region', 'Chungcheong Region', 'Honam Region', 'Yeongnam Region', 'Gangwon and Jeju'],
-  regionsShort: ['Capital', 'Chungcheong', 'Honam', 'Yeongnam', 'Gangwon·Jeju'],
+  regions: ['Northern Hills', 'Western Floodplain', 'Central Basin', 'Southeast Coast', 'Islands'],
+  regionsShort: ['North', 'West', 'Central', 'Southeast', 'Islands'],
   ack: {
-    heading: 'Acknowledgements',
-    intro: 'This research brief was prepared jointly by the Research and Analysis Division of the Haneul Climate Research Institute and the Urban Environment Team of the Urban Data Lab. The work was carried out under the supervision of Seo Jiwon, Acting Head of the Research and Analysis Division, and Park Doyun, Head of the Urban Environment Team.',
+    heading: 'Thanks and Contributors',
+    intro: 'The Lake Watch programme began in 2015, when twelve residents of a reed-bank village agreed to sample the same shoreline every summer. Today the Hayeon Centre for Lake Science runs the analysis and Upwell Data Lab runs the resident sampling network, and people from both organisations wrote this brief together.',
     credits: [
-      { title: 'Overall coordination and content:', names: ['Seo Jiwon (Haneul Climate Research Institute)', 'Park Doyun (Urban Data Lab)', 'Choi Minseo (Haneul Climate Research Institute)'] },
-      { title: 'Analysis and drafting:', names: ['Kang Harin (Haneul Climate Research Institute)'] },
-      { title: 'Data and estimates:', names: ['Oh Sehyun (Haneul Climate Research Institute)', 'Lim Gaeun (Haneul Climate Research Institute)', 'Jung Woojin (Urban Data Lab)'] },
-      { title: 'Graphic design and production:', names: ['Han Jiwoo (Urban Data Lab)', 'Moon Yerin (Haneul Climate Research Institute)'] },
-      { title: 'Research support:', names: ['Bae Seoyun (Urban Data Lab)', 'Song Jiho (Urban Data Lab)', 'Noh Ain (Haneul Climate Research Institute)'] },
-      { title: 'Administrative support:', names: ['Yu Chaewon (Haneul Climate Research Institute)'] },
+      { title: 'Programme lead and editing:', names: ['Yoon Taeo (Hayeon Centre for Lake Science)', 'Ha Seojin (Upwell Data Lab)', 'Ryu Dahye (Hayeon Centre for Lake Science)'] },
+      { title: 'Text and statistics:', names: ['Jeon Siwoo (Hayeon Centre for Lake Science)'] },
+      { title: 'Field and laboratory data:', names: ['Gu Hyuna (Hayeon Centre for Lake Science)', 'Pyo Junseo (Hayeon Centre for Lake Science)', 'An Yuna (Upwell Data Lab)'] },
+      { title: 'Layout, charts and cover art:', names: ['Nam Gyuri (Upwell Data Lab)', 'Do Hayul (Hayeon Centre for Lake Science)'] },
+      { title: 'Volunteer liaison:', names: ['Tak Eunbi (Upwell Data Lab)', 'Ok Dain (Upwell Data Lab)', 'Ma Jun (Hayeon Centre for Lake Science)'] },
+      { title: 'Finance and logistics:', names: ['Cha Yeseul (Hayeon Centre for Lake Science)'] },
     ],
-    contribTitle: 'Contributions:',
-    contrib: 'The Research and Analysis Division thanks the climate and environment departments of the 36 participating cities and the National Meteorological Data Centre, which provided the automatic weather station data. Special thanks go to the 1,140 citizen volunteers who took part in the late-night walking survey.',
-    reviewTitle: 'Review and comments:',
-    review: 'This brief benefited from the expertise and valuable comments of many colleagues at both institutions. The anonymous reviews of three external reviewers were also of great help.',
-    funding: 'The production of this research brief was made possible by financial support from the fictional "Urban Resilience Fund".',
+    contribTitle: 'Data partners:',
+    contrib: "Samples for the 2025 survey were taken by 640 volunteers from villages around the 36 lakes, who walked, rowed or cycled out to their points before 9 a.m. on each sampling day. Analysis was split between the Centre's own laboratory and two university teaching laboratories that gave instrument time for free.",
+    reviewTitle: 'Outside readers:',
+    review: 'Two hydrologists and a public-health nurse who had no part in the survey read the whole draft and flagged several charts that were hard to follow. Their notes made the brief clearer throughout.',
+    funding: 'Printing and volunteer travel were paid for by a grant from the fictional "Lakeshore Commons Trust".',
   },
   key: {
-    heading: 'Key Findings',
+    heading: 'At a Glance',
     kpis: [
-      { value: '+3.1°C', label: 'Average summer-night temperature gap between city centres and suburbs across 36 cities (2025)' },
-      { value: '24 days', label: 'Average number of tropical nights at city-centre stations, 9 more than at suburban stations' },
-      { value: '−0.8°C', label: 'Estimated night-time cooling effect in districts in the top 25% for street-tree density' },
+      { value: '2.9 mg/L', label: 'Mean total nitrogen in summer surface water across the 36 lakes, 2025 survey' },
+      { value: '22 days', label: 'Mean bloom-alert days per lake in 2025; above 25 in the West and on the Islands' },
+      { value: '−0.6 mg/L', label: 'Estimated nitrogen drop where watershed groups planted shoreline buffer strips' },
     ],
-    para: 'In the summer of 2025 (June to August), city-centre stations in the 36 cities were on average 3.1°C warmer at night than suburban stations in the same cities. The gap has widened every year since 2020 and is largest in the major cities of the Capital Region and the Yeongnam Region. Cities with larger gaps tended to record more tropical nights and more late-night emergency transports.',
-    footnote: 'The gap is defined, for each city, as the difference in mean temperature between 21:00 and 06:00 at city-centre stations (1 km² grid cells dominated by commercial and office use) and suburban stations (grid cells with green cover of 30% or more). See Annex A.',
-    fig1: 'Figure 1. Night-time temperature gap by region (°C, 2025)',
-    fig2: 'Figure 2. Trend in the gap, 2020–2025 (°C)',
+    para: 'In 2025 the mean summer nitrogen level across the 36 lakes was 2.9 mg/L, barely above the 2.8 mg/L recorded by the first survey in 2015. Beneath that flat overall figure, though, the regions went separate ways. Lakes in the Northern Hills got cleaner at every survey, while the Western Floodplain, the Southeast Coast and the Islands moved the other way. Lakes carrying more nitrogen also logged more alert days.',
+    footnote: "Total nitrogen was measured in samples drawn 0.5 m below the surface at fixed points from 1 June to 31 August. A lake value is the median of that lake's samples; a regional value is the mean of its lake values. Sample counts per lake are listed in Annex A.",
+    fig1: 'Figure 1. Mean total nitrogen by region (mg/L, 2025)',
+    fig2: 'Figure 2. Nitrogen by survey round (mg/L)',
   },
   s1: {
-    heading: '1. Background and Questions',
-    p1: 'An urban heat island forms when buildings and paved surfaces slowly release at night the heat they absorbed during the day, leaving the city centre warmer than its surroundings. Because much of the harm from heatwaves stems from the thermal burden that accumulates at night rather than during the day, the night-time gap is an important public-health indicator.',
-    h11: '1.1 Research Questions',
-    questions: ['How large is the night-time temperature gap between centre and suburbs in the 36 cities, and how has it changed?', 'How is the gap related to tropical nights, emergency transports and electricity demand?', 'Can the effect of mitigation measures such as street trees, green roofs and permeable paving be seen in the observational data?'],
+    heading: '1. Why Lake Nitrogen Matters',
+    p1: 'Nitrogen washed off farmland, lawns and leaking septic tanks feeds the algae that turn clear lakes green in late summer. Some blooms release toxins that sicken swimmers, pets and livestock, and water works downstream pay more to treat what they draw. Blooms trail nitrogen by a few weeks, so summer nitrogen is a handy early warning.',
+    h11: '1.1 What We Asked',
+    questions: ['Did summer nitrogen in the 36 lakes rise or fall across six survey rounds, and does the answer change from region to region?', 'Do lakes with more nitrogen also spend more days under bloom alerts each summer?', 'Can a fall in nitrogen be measured in watersheds that added buffer strips, reed wetlands, septic repairs or cover crops?'],
   },
   s2: {
-    heading: '2. Results by Region',
-    intro: 'Table 1 summarises the average gap, tropical nights, green cover and six-year trend for each region. The Capital Region, with the largest gap, has the lowest green cover, while Gangwon and Jeju, with the smallest gap, have the highest.',
-    th: { region: 'Region', cities: 'Cities', delta: 'Night gap (°C)', nights: 'Tropical nights', green: 'Green cover (%)', trend: 'Trend 2020–25' },
-    caption: "Table 1. Summary by region. The gap is the June–August mean for 21:00–06:00. Sources: National Meteorological Data Centre AWS, participating cities' own networks, authors' calculations.",
-    regionPara: (region: string, cities: number, delta: string, nights: number) => `${region} (${cities} cities) showed an average night-time gap of ${delta}°C in 2025, and its city-centre stations recorded ${nights} tropical nights. `,
+    heading: '2. Region by Region',
+    intro: 'Table 1 lists, for each region, the number of lakes, mean nitrogen, alert days, the share of shoreline under buffer planting and the six-round trend. The Islands have the least buffered shoreline and the most nitrogen; the Northern Hills are the reverse.',
+    th: { region: 'Region', lakes: 'Lakes', delta: 'Nitrogen (mg/L)', alertDays: 'Alert days', bufferPct: 'Buffered shore (%)', trend: 'Trend 2015–25' },
+    caption: "Table 1. Summary by region, 2025 survey. Nitrogen is the regional mean of each lake's June–August median. Sources: Upwell Data Lab resident sampling, HCLS laboratory analysis.",
+    regionPara: (region: string, lakes: number, delta: string, alertDays: number) => `In the ${region}, the ${lakes} surveyed lakes averaged ${delta} mg/L of nitrogen in the 2025 round, and each lake spent a mean of ${alertDays} days under a bloom alert. `,
   },
   s3: {
-    heading: '3. Effects of Mitigation Measures',
-    intro: 'Of the 36 cities, 14 have implemented at least one of street-tree expansion, green-roof or cool-roof subsidy programmes since 2021. Figure 3 shows the difference in 2025 night-time temperature between programme and non-programme districts by type of measure.',
-    fig3: 'Figure 3. Estimated night-time cooling by type of measure (°C)',
-    measures: ['Street trees', 'Green roofs', 'Cool roofs', 'Permeable paving'],
-    footnote: 'The cooling estimates are difference-in-differences estimates comparing programme districts with matched non-programme districts of similar density in the same city; 95% confidence intervals are given in Annex B.',
-    h31: '3.1 Composition of Measures by City',
-    p31: 'Figure 4 shows the composition of programme budgets in the 14 cities that implemented measures. Street-tree expansion accounts for nearly half of the total.',
-    legend: ['Street trees 46%', 'Green roofs 24%', 'Cool roofs 18%', 'Permeable paving 12%'],
+    heading: '3. What Watershed Groups Tried',
+    intro: 'Since 2017, watershed groups at 13 of the 36 lakes have paid for one or more of shoreline buffer strips, reed wetlands at inlets, septic repairs and winter cover crops. Figure 3 sets 2025 nitrogen in these treated lakes against similar untreated lakes.',
+    fig3: 'Figure 3. Estimated nitrogen reduction by measure (mg/L)',
+    measures: ['Shore buffers', 'Inlet reeds', 'Septic repair', 'Winter cover crops'],
+    footnote: "Each reduction sets a treated lake's change over 2015–2025 against the change in two untreated lakes of like size and land use in the same region. The pairing rule is given in section 4.2.",
+    h31: '3.1 Where the Money Went',
+    p31: 'Figure 4 splits the combined spending of the 13 watershed groups by measure. Shore buffers take the largest slice, yet no single measure accounts for a majority.',
+    legend: ['Shore buffers 38%', 'Inlet reeds 29%', 'Septic repair 21%', 'Winter cover crops 12%'],
   },
   s4: {
-    heading: '4. Methodology and Limitations',
-    h41: '4.1 Data',
-    p41: "We used hourly temperature data for 2020–2025 from 412 automatic weather stations of the National Meteorological Data Centre and 1,086 stations in the participating cities' own networks. Stations with a missing-data rate above 15% were excluded.",
-    h42: '4.2 Definition and Estimation of the Gap',
-    h43: '4.3 Limitations',
-    limits: ['Because station placement differs from city to city, the absolute level of the gap should be compared across cities with caution.', 'The estimates of mitigation effects come from an observational study, so causal interpretation is limited.', 'Many cities had no network of their own before 2020, so long-term trends should be read conservatively.'],
+    heading: '4. Survey Design and Weak Spots',
+    h41: '4.1 Samples',
+    p41: 'Volunteers drew 1,338 surface samples from the 36 lakes in June–August 2025, against 980 to 1,300 per round in earlier surveys. Samples had to stay chilled and reach the laboratory within 24 hours; any that arrived late were thrown out.',
+    h42: '4.2 Pairing Treated and Untreated Lakes',
+    h43: '4.3 Weak Spots',
+    limits: ['Volunteers sample more often at weekends than on weekdays, so brief spikes after midweek storms may have slipped past at some lakes.', 'Watershed groups chose where to act, so treated lakes may differ from untreated ones in ways we cannot see.', 'Two island lakes joined only in 2019, so the early trend values there rest on fewer lakes.'],
   },
   annex: {
-    bookmark: 'Annex A. List of Cities',
-    heading: 'Annex A. Participating Cities and Number of Stations',
-    cityName: (code: string) => `City ${code}`,
-    th: { no: '#', city: 'City (anonymised)', region: 'Region', pts: 'Stations', delta: 'Gap (°C)' },
-    note: 'City names have been anonymised under the terms of participation. Station counts are valid stations as of 2025.',
+    bookmark: 'Annex A. The 36 Lakes',
+    heading: 'Annex A. Surveyed Lakes, Regions and Sample Counts',
+    lakeName: (code: string) => `Lake ${code}`,
+    th: { no: '#', lake: 'Lake (code)', region: 'Region', pts: 'Samples', delta: 'Nitrogen (mg/L)' },
+    note: "At the volunteer groups' request, lakes appear by code only. Sample counts are valid 2025 samples that passed laboratory checks.",
   },
 };
 
 const STR: Record<Lang, typeof KO> = { en: EN, ko: KO };
 
-interface RegionRow { region: string; cities: number; delta: number; nights: number; green: number; trend: number[] }
+interface RegionRow { region: string; lakes: number; delta: number; alertDays: number; bufferPct: number; trend: number[] }
 
 /** 권역별 수치 (이름은 STR[lang].regions에서 채운다) */
 const REGION_DATA: Array<Omit<RegionRow, 'region'>> = [
-  { cities: 12, delta: 3.8, nights: 27, green: 14.2, trend: [2.9, 3.1, 3.3, 3.4, 3.6, 3.8] },
-  { cities: 6, delta: 2.9, nights: 19, green: 18.7, trend: [2.2, 2.4, 2.5, 2.7, 2.8, 2.9] },
-  { cities: 5, delta: 2.6, nights: 21, green: 20.1, trend: [2.0, 2.1, 2.3, 2.4, 2.5, 2.6] },
-  { cities: 9, delta: 3.4, nights: 31, green: 15.9, trend: [2.6, 2.8, 3.0, 3.1, 3.3, 3.4] },
-  { cities: 4, delta: 1.9, nights: 11, green: 26.4, trend: [1.4, 1.5, 1.6, 1.7, 1.8, 1.9] },
+  { lakes: 8, delta: 2.7, alertDays: 14, bufferPct: 31.5, trend: [3.2, 3.1, 3.0, 2.9, 2.8, 2.7] },
+  { lakes: 7, delta: 3.0, alertDays: 26, bufferPct: 18.4, trend: [2.6, 2.7, 2.8, 2.8, 2.9, 3.0] },
+  { lakes: 7, delta: 2.8, alertDays: 19, bufferPct: 24.0, trend: [2.8, 2.8, 2.9, 2.8, 2.8, 2.8] },
+  { lakes: 7, delta: 2.9, alertDays: 22, bufferPct: 21.7, trend: [2.5, 2.6, 2.7, 2.7, 2.8, 2.9] },
+  { lakes: 7, delta: 3.1, alertDays: 29, bufferPct: 12.6, trend: [2.7, 2.8, 2.9, 2.9, 3.0, 3.1] },
 ];
 
 async function coverArt(w: number, h: number): Promise<Uint8Array> {
@@ -385,7 +385,7 @@ async function build(v: PaperVariant, lang: Lang) {
                   ],
                   320,
                   170,
-                  ['2020', '2021', '2022', '2023', '2024', '2025'],
+                  ['2015', '2017', '2019', '2021', '2023', '2025'],
                 )}
                 w={320}
                 h={170}
@@ -425,10 +425,10 @@ async function build(v: PaperVariant, lang: Lang) {
             zebra
             columns={[
               { header: s.s2.th.region, field: 'region', w: 'auto', bold: true, size: 11 },
-              { header: s.s2.th.cities, field: 'cities', w: 60, align: 'right', size: 11 },
-              { header: s.s2.th.delta, field: 'delta', w: 100, align: 'right', size: 11, format: (n: number) => n.toFixed(1), color: (n: number) => (n >= 3.5 ? 'danger' : n >= 2.8 ? 'caution' : 'text') },
-              { header: s.s2.th.nights, field: 'nights', w: 80, align: 'right', size: 11 },
-              { header: s.s2.th.green, field: 'green', w: 80, align: 'right', size: 11, format: (n: number) => n.toFixed(1) },
+              { header: s.s2.th.lakes, field: 'lakes', w: 60, align: 'right', size: 11 },
+              { header: s.s2.th.delta, field: 'delta', w: 100, align: 'right', size: 11, format: (n: number) => n.toFixed(1), color: (n: number) => (n >= 3.0 ? 'danger' : n >= 2.85 ? 'caution' : 'text') },
+              { header: s.s2.th.alertDays, field: 'alertDays', w: 80, align: 'right', size: 11 },
+              { header: s.s2.th.bufferPct, field: 'bufferPct', w: 80, align: 'right', size: 11, format: (n: number) => n.toFixed(1) },
               { header: s.s2.th.trend, w: 120, cell: (r) => <Row px={6} py={6}><Svg src={lineChartSvg([{ values: r.trend, color: ORANGE }], 108, 30)} w={108} h={30} mode="vector" /></Row> },
             ]}
           />
@@ -436,7 +436,7 @@ async function build(v: PaperVariant, lang: Lang) {
           {REGIONS.map((r, i) => (
             <Col gap={6}>
               <H2>{`2.${i + 1} ${r.region}`}</H2>
-              <P>{`${s.s2.regionPara(r.region, r.cities, r.delta.toFixed(1), r.nights)}${prose(40 + i, 4, lang)}`}</P>
+              <P>{`${s.s2.regionPara(r.region, r.lakes, r.delta.toFixed(1), r.alertDays)}${prose(40 + i, 4, lang)}`}</P>
             </Col>
           ))}
         </Section>
@@ -446,13 +446,13 @@ async function build(v: PaperVariant, lang: Lang) {
           <P>{s.s3.intro}</P>
           <Col gap={10} p={14} border="1 solid #E5E7EB" radius={10}>
             <Text size={11} bold>{s.s3.fig3}</Text>
-            <Svg src={barChartSvg([0.8, 0.5, 0.4, 0.3], s.s3.measures, 670, 190, NAVY, 1)} w={670} h={190} mode="vector" />
+            <Svg src={barChartSvg([0.6, 0.4, 0.3, 0.2], s.s3.measures, 670, 190, NAVY, 1)} w={670} h={190} mode="vector" />
           </Col>
           <P>{prose(51, 5, lang)}<Footnote>{s.s3.footnote}</Footnote></P>
           <H2>{s.s3.h31}</H2>
           <P>{s.s3.p31}</P>
           <Col gap={6}>
-            <Svg src={stackedBarSvg([{ value: 46, color: NAVY }, { value: 24, color: ORANGE }, { value: 18, color: '#F59E0B' }, { value: 12, color: '#94A3B8' }], 700, 24)} w={700} h={24} mode="vector" />
+            <Svg src={stackedBarSvg([{ value: 38, color: NAVY }, { value: 29, color: ORANGE }, { value: 21, color: '#F59E0B' }, { value: 12, color: '#94A3B8' }], 700, 24)} w={700} h={24} mode="vector" />
             <Row gap={14}>
               {[
                 [s.s3.legend[0]!, NAVY],
@@ -483,14 +483,14 @@ async function build(v: PaperVariant, lang: Lang) {
         <Section bookmark={s.annex.bookmark} gap={10}>
           <H1>{s.annex.heading}</H1>
           <Table
-            data={Array.from({ length: 36 }, (_, i) => ({ no: i + 1, city: s.annex.cityName(`${String.fromCharCode(65 + (i % 26))}${i >= 26 ? '2' : ''}`), region: REGIONS[i % 5]!.region, pts: 18 + ((i * 7) % 40), delta: (1.5 + ((i * 13) % 27) / 10).toFixed(1) }))}
+            data={Array.from({ length: 36 }, (_, i) => ({ no: i + 1, lake: s.annex.lakeName(`${String.fromCharCode(65 + (i % 26))}${i >= 26 ? '2' : ''}`), region: REGIONS[i % 5]!.region, pts: 18 + ((i * 7) % 40), delta: (1.5 + ((i * 13) % 27) / 10).toFixed(1) }))}
             headerBg="#F3F4F6"
             headerSize={10.5}
             minRowH={24}
             rowDivider="0.5 solid #E5E7EB"
             columns={[
               { header: s.annex.th.no, field: 'no', w: 40, align: 'right', size: 10.5 },
-              { header: s.annex.th.city, field: 'city', w: '1fr', size: 10.5 },
+              { header: s.annex.th.lake, field: 'lake', w: '1fr', size: 10.5 },
               { header: s.annex.th.region, field: 'region', w: 120, size: 10.5 },
               { header: s.annex.th.pts, field: 'pts', w: 100, align: 'right', size: 10.5 },
               { header: s.annex.th.delta, field: 'delta', w: 100, align: 'right', size: 10.5 },

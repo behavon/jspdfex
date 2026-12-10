@@ -332,9 +332,11 @@ export function parseGlyph(glyf: Uint8Array, loca: Uint8Array, longLoca: boolean
     }
     return { kind: 'composite', bbox, components, instructions };
   }
+  // 윤곽선 0개 글리프가 10바이트 헤더만으로 저장된 경우(일부 도구) 명령 길이를 읽으면 데이터가 끝난다 → 빈 글리프로 본다
+  if (nc === 0) return { kind: 'empty' };
   const ends: number[] = [];
   for (let c = 0; c < nc; c++) ends.push(r.u16());
-  const np = nc === 0 ? 0 : (ends[nc - 1] as number) + 1;
+  const np = (ends[nc - 1] as number) + 1;
   const il = r.u16();
   const instructions = r.bytes(il);
   const flags: number[] = [];
