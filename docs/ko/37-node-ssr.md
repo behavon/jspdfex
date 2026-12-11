@@ -58,7 +58,7 @@ A4 한 페이지에 굵은 제목과 본문 한 줄이 있고 한글 프리셋 �
 
    PNG·JPEG `<Image>` 노드는 특별한 처리가 필요 없습니다.
 
-5. **내보내기 전에 레이아웃을 확인합니다.** `measurePdf(tree, config)`는 바이트를 만들지 않고 `pageCount`와 `diagnostics`를 돌려줍니다. CI 테스트에서는 `diagnostics.length === 0`을 단언합니다. `strictLayout: true`면 렌더링이 대신 오류를 냅니다. 기본으로 넘침은 `console.warn`으로 출력되므로, `measurePdf`를 직접 읽을 때는 `onOverflow: () => {}`로 끕니다. [넘침 진단](./31-overflow-diagnostics.md)을 보세요.
+5. **내보내기 전에 레이아웃을 확인합니다.** `measurePdf(tree, config)`는 바이트를 만들지 않고 `pageCount`와 `diagnostics`를 돌려줍니다. CI 테스트에서는 `hasOverflow === false`(넘침 없음)를 단언합니다. 경고(`HEADING_SEPARATED`)까지 막으려면 `diagnostics.length === 0`을 단언합니다. `strictLayout: true`면 넘침이 있을 때 렌더링이 대신 오류를 내고, 경고만으로는 오류를 내지 않습니다. 기본으로 넘침은 `console.warn`으로 출력되므로, `measurePdf`를 직접 읽을 때는 `onOverflow: () => {}`로 끕니다. [넘침 진단](./31-overflow-diagnostics.md)을 보세요.
 
 6. **마지막에 폰트 캐시를 해제합니다.** 폰트 바이트는 배치가 한 번만 파싱하도록 렌더링 사이에 메모리에 남습니다. 작업이 끝나면 `disposeFontCache()`를 호출합니다.
 
@@ -75,8 +75,8 @@ A4 한 페이지에 굵은 제목과 본문 한 줄이 있고 한글 프리셋 �
 | `import 'behavon-jspdfex/woff2'` | import | – | `.woff2` 출처를 쓸 수 있게 합니다. Node에서는 `node:zlib`를 쓰며 옵션이 없습니다. |
 | `import 'behavon-jspdfex/variable-font'` | import | – | 가변 `.ttf` 하나로 여러 굵기를 냅니다. [가변 폰트 애드온](./28-variable-font-addon.md)을 보세요. |
 | `svgAdapter` | `SvgAdapter` | 브라우저 캔버스 어댑터 | 래스터 SVG를 넘기려면 대체 어댑터로 바꿉니다. 벡터 SVG는 호출하지 않습니다. |
-| `paper`, `orientation` | 설정 | A4, 세로 | 브라우저와 같습니다. [출력 옵션](./34-output-options-and-security.md)을 보세요. |
-| `onOverflow`, `strictLayout` | 설정 | `console.warn`, `false` | 레이아웃 넘침을 보고하는 방식. |
+| `paper`, `orientation` | 설정 | A4, 세로 | 브라우저와 같습니다. [Document와 Page](./02-document-and-page.md)를 보세요. |
+| `onOverflow`, `strictLayout` | 설정 | `console.warn`, `false` | 레이아웃 넘침과 경고를 보고하는 방식. `strictLayout`은 넘침(`error`)에만 오류를 냅니다. |
 | `disposeFontCache()` | 함수 | – | 렌더링 사이에 남겨 둔 폰트를 해제합니다. |
 | `downloadPdf` | 함수 | – | Node에서 사용 불가. `renderPdfToBytes`와 `writeFileSync`를 씁니다. |
 
@@ -100,5 +100,5 @@ A4 한 페이지에 굵은 제목과 본문 한 줄이 있고 한글 프리셋 �
 - [렌더링 API](./35-rendering-api.md): 다섯 렌더링 함수와 각각의 반환값.
 - [Web Worker](./36-web-worker.md): 브라우저 워커 안에서 적용되는 같은 DOM 없는 규칙.
 - [폰트 매니페스트](./26-font-manifest.md): `webFonts`에 폰트 파일과 굵기를 적는 법.
-- [WOFF2 애드온](./27-woff2-addon.md): `import 'behavon-jspdfex/woff2'`가 켜 주는 것.
+- [woff2 애드온](./27-woff2-addon.md): `import 'behavon-jspdfex/woff2'`가 켜 주는 것.
 - [Svg](./20-svg.md): 어떤 SVG 기능이 벡터로 남고 어떤 것이 래스터 폴백을 강제하는지.

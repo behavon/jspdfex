@@ -27,13 +27,13 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
 // 1. Documented exports exist
 // ---------------------------------------------------------------------------
 describe('documented exports exist', () => {
-  // docs/ko 01–39 + README.md + llms.txt: every symbol imported from 'behavon-jspdfex' in a doc snippet
+  // docs/ko 01–42 + README.md + llms.txt: every symbol imported from 'behavon-jspdfex' in a doc snippet
   const MAIN = [
     'Document', 'Page', 'Flow', 'PageBreak', 'Section', 'TableOfContents', 'Col', 'Row', 'Grid', 'ZBox', 'Anchor', 'MultiCol',
     'Text', 'Footnote', 't', 'Table', 'Column', 'Sparkline', 'ProgressBar', 'Image', 'Svg', 'Custom', 'TextField', 'CheckBox', 'SelectField',
     'renderPdf', 'renderPdfToBlob', 'renderPdfToBytes', 'downloadPdf', 'measurePdf',
     'createTheme', 'cleanTheme', 'reportTheme', 'compactTheme', 'LayoutOverflowError', 'disposeFontCache', 'isPdfNode', 'walkNodes',
-    'FLAG_PRESETS', 'presetKo', 'Fragment',
+    'FLAG_PRESETS', 'presetKo', 'Fragment', 'captureChartsSequentially',
   ];
   it.each(MAIN)("'behavon-jspdfex' exports %s", (name) => {
     expect((lib as Record<string, unknown>)[name], name).toBeDefined();
@@ -428,6 +428,9 @@ describe('documented errors', () => {
     const col = { type: 'col', props: {}, children: ['raw text'] } as unknown as PdfNode;
     const m = await measurePdf(<Document><Page>{col}</Page></Document>, quiet);
     expect(m.pageCount).toBe(1);
+    const pdf = new TextDecoder('latin1').decode(await renderPdfToBytes(<Document><Page>{col}</Page></Document>, quiet));
+    expect(pdf).not.toContain('raw text');
+    expect(pdf).not.toMatch(/ Tj\n/);
   });
   it('pages filter: no match → error; invalid spec → error (docs/ko/33)', async () => {
     const tree = <Document><Page><Text>x</Text></Page></Document>;
@@ -528,11 +531,11 @@ describe('links point at existing files', () => {
     }
     expect(missing).toEqual([]);
   });
-  it('docs chapters 01–41 exist in both languages with the same file names', () => {
+  it('docs chapters 01–42 exist in both languages with the same file names', () => {
     const ko = readdirSync(resolve(ROOT, 'docs/ko')).sort();
     const en = readdirSync(resolve(ROOT, 'docs/en')).sort();
     expect(en).toEqual(ko);
-    for (let n = 1; n <= 41; n++) {
+    for (let n = 1; n <= 42; n++) {
       const prefix = String(n).padStart(2, '0') + '-';
       expect(ko.some((f) => f.startsWith(prefix)), prefix).toBe(true);
     }

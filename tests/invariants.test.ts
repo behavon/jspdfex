@@ -185,7 +185,7 @@ describe('I1 측정 = 작도 (무작위 Col/Row/Row wrap/Grid/Section 트리)', 
 
 type FlowItem =
   | { kind: 'probe'; name: string }
-  | { kind: 'table'; id: number; rows: number; slices: Array<TableSliceGeometry> }
+  | { kind: 'table'; id: number; rows: number; slices: Array<TableSliceGeometry>; rotated: boolean }
   | { kind: 'section'; names: string[] }
   | { kind: 'break' };
 
@@ -196,6 +196,8 @@ interface Unit {
   bottom: number;
   label: string;
   afterBreak: boolean;
+  /** 표 회전 조각: 좌표가 돌리기 전 표 좌표라 내용 영역·간격 대신 "쪽을 혼자 차지"만 본다 */
+  rotated?: boolean;
 }
 
 function makeFlow(seed: number) {
@@ -220,8 +222,12 @@ function makeFlow(seed: number) {
     } else if (t < 0.65) {
       const id = tables++;
       const rows = Array.from({ length: int(1, 40) }, (_, i) => ({ i, h: int(4, 60) }));
-      const item: FlowItem = { kind: 'table', id, rows: rows.length, slices: [] };
+      // plan/archive/07: group·merge·배열 footer·headerVertical·rotate를 확률로 붙인다 (회전은 단일 단에서만 돈다)
+      const rotate = cols === 1 && chance(0.15);
+      const item: FlowItem = { kind: 'table', id, rows: rows.length, slices: [], rotated: rotate };
       items.push(item);
+      const group = chance(0.4) ? pick([['G'], ['G', 'S'], ['G', 'G']]) : undefined;
+      const footer = chance(0.5) ? (chance(0.5) ? { footer: 'Sum' } : { footer: ['Sum', null, 'All'] }) : {};
       kids.push(
         Table({
           data: rows,
@@ -229,9 +235,11 @@ function makeFlow(seed: number) {
           headerH: int(20, 50),
           minRowH: int(16, 40),
           headerSize: pick([10, 14, 24]),
+          ...(rotate ? { rotate: true } : {}),
           columns: [
-            { header: 'H', p: int(0, 14), cell: (row: { i: number; h: number }) => p.box(`T${id}r${row.i}`, { h: row.h }) },
-            { header: 'Two', w: 120, field: 'h', ...(chance(0.5) ? { footer: 'Sum' } : {}) },
+            { header: 'H', p: int(0, 14), cell: (row: { i: number; h: number }) => p.box(`T${id}r${row.i}`, { h: row.h }), ...(group ? { group } : {}) },
+            { header: 'Two', w: 120, field: 'h', ...(group && chance(0.5) ? { group } : {}), ...(chance(0.3) ? { headerVertical: true } : {}), ...footer },
+            ...(chance(0.4) ? [{ header: 'M', w: 60, field: (row: { i: number }) => String(Math.floor(row.i / int(1, 6))), merge: true }] : []),
           ],
           afterRender: (_doc, g) => item.slices.push(g),
         }),
@@ -283,7 +291,8 @@ async function checkFlow(seed: number): Promise<string[]> {
       for (const g of it.slices) {
         if (g.rowRange[0] !== next) bad.push(`seed ${seed}: T${it.id} slice starts at row ${g.rowRange[0]}, expected ${next}`);
         next = g.rowRange[1];
-        add({ page: g.page, x: g.bounds.left, top: g.bounds.top, bottom: g.bounds.bottom, label: `T${it.id}[${g.rowRange.join('-')}]` });
+        if (g.rotated !== it.rotated) bad.push(`seed ${seed}: T${it.id} rotated ${g.rotated}, expected ${it.rotated}`);
+        add({ page: g.page, x: g.bounds.left, top: g.bounds.top, bottom: g.bounds.bottom, label: `T${it.id}[${g.rowRange.join('-')}]`, rotated: it.rotated });
         for (let ri = g.rowRange[0]; ri < g.rowRange[1]; ri++) {
           const h = once(`T${it.id}r${ri}`);
           if (h && (h.page !== g.page || h.rect.y < g.bounds.top - EPS || h.rect.y + h.rect.h > g.bounds.bottom + EPS)) bad.push(`seed ${seed}: T${it.id}r${ri} outside its slice bounds`);
@@ -308,6 +317,15 @@ async function checkFlow(seed: number): Promise<string[]> {
 
   let prev: Unit | null = null;
   for (const u of units) {
+    // 표 회전 조각은 쪽을 혼자 차지한다: 앞 단위와 같은 쪽이면 안 되고, 뒤 단위도 다음 쪽에서 시작한다
+    if (u.rotated || prev?.rotated) {
+      if (prev && u.page <= prev.page) bad.push(`seed ${seed}: ${u.label} shares page ${u.page} with ${prev.label} around a rotated table`);
+      if (u.rotated) {
+        prev = u;
+        continue;
+      }
+      prev = null; // 회전 표 다음 단위는 새 쪽의 첫 단위로 본다
+    }
     const ct = top.get(u.page);
     const cb = bottom.get(u.page);
     if (ct === undefined || cb === undefined) {

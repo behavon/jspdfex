@@ -58,7 +58,7 @@ You get `out.pdf` with one A4 page, a bold title and one line of body text, with
 
    PNG and JPEG `<Image>` nodes need nothing special.
 
-5. **Check the layout before you ship.** `measurePdf(tree, config)` returns `pageCount` and `diagnostics` without producing bytes. In a CI test, assert `diagnostics.length === 0`; `strictLayout: true` makes the render throw instead. By default overflow is printed with `console.warn`; pass `onOverflow: () => {}` to silence it when you read `measurePdf` yourself. See [Overflow diagnostics](./31-overflow-diagnostics.md).
+5. **Check the layout before you ship.** `measurePdf(tree, config)` returns `pageCount` and `diagnostics` without producing bytes. In a CI test, assert `hasOverflow === false` (no overflow); assert `diagnostics.length === 0` to also rule out warnings (`HEADING_SEPARATED`). `strictLayout: true` makes the render throw instead when there is an overflow; warnings alone do not throw. By default overflow is printed with `console.warn`; pass `onOverflow: () => {}` to silence it when you read `measurePdf` yourself. See [Overflow diagnostics](./31-overflow-diagnostics.md).
 
 6. **Free the font cache at the end.** Font bytes stay in memory between renders so a batch parses them once. When the job is done, call `disposeFontCache()`.
 
@@ -75,8 +75,8 @@ You get `out.pdf` with one A4 page, a bold title and one line of body text, with
 | `import 'behavon-jspdfex/woff2'` | import | – | Lets `.woff2` sources work. Uses `node:zlib` in Node, no options. |
 | `import 'behavon-jspdfex/variable-font'` | import | – | Lets a variable `.ttf` supply several weights. See [Variable font add-on](./28-variable-font-addon.md). |
 | `svgAdapter` | `SvgAdapter` | browser canvas adapter | Replace with a stub to survive raster SVGs. Vector SVGs never call it. |
-| `paper`, `orientation` | config | A4, portrait | Same as in the browser. See [Output options](./34-output-options-and-security.md). |
-| `onOverflow`, `strictLayout` | config | `console.warn`, `false` | How layout overflow is reported. |
+| `paper`, `orientation` | config | A4, portrait | Same as in the browser. See [Document and Page](./02-document-and-page.md). |
+| `onOverflow`, `strictLayout` | config | `console.warn`, `false` | How layout overflows and warnings are reported. `strictLayout` throws only for overflows (`error`). |
 | `disposeFontCache()` | function | – | Frees the fonts kept between renders. |
 | `downloadPdf` | function | – | Not available in Node; use `renderPdfToBytes` and `writeFileSync`. |
 
@@ -100,5 +100,5 @@ You get `out.pdf` with one A4 page, a bold title and one line of body text, with
 - [Rendering API](./35-rendering-api.md): the five render functions and what each returns.
 - [Web Worker](./36-web-worker.md): the same no-DOM rules inside a browser worker.
 - [Font manifest](./26-font-manifest.md): naming font files and weights in `webFonts`.
-- [WOFF2 add-on](./27-woff2-addon.md): what `import 'behavon-jspdfex/woff2'` enables.
+- [woff2 add-on](./27-woff2-addon.md): what `import 'behavon-jspdfex/woff2'` enables.
 - [Svg](./20-svg.md): which SVG features stay vector and which force a raster fallback.

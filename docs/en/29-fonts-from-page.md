@@ -51,7 +51,7 @@ You get one A4 page whose title uses the page's 700 face and whose body uses the
 
 3. **How weights are read.** `font-weight: 400` (or `normal`) → `normal`, `500` → `medium`, `600` → `semibold`, `700` (or `bold`) → `bold`, `300` or less → `light`; `font-style: italic` adds `italic`. A range such as `font-weight: 100 900` marks the file as a variable font, handled by the [Variable font add-on](./28-variable-font-addon.md). If a family has both static and variable rules, the static ones are used.
 
-4. **Subsets are picked by the characters you use.** Fonts served in pieces carry a `unicode-range` per rule. behavon-jspdfex collects every character that appears in the document, in text, table data, form labels and options, and downloads only the pieces whose range contains at least one of them. The ASCII range is always included, for page numbers and the table of contents.
+4. **Subsets are picked by the characters you use.** Fonts served in pieces carry a `unicode-range` per rule. behavon-jspdfex collects every character that appears in the document, in text, table data and the nodes table `cell` returns and the strings `format` returns, `Flow` headers, footers and watermarks, bookmark titles, form field values, placeholders and options, progress bar labels and vector SVG text, and downloads only the pieces whose range contains at least one of them. The ASCII range is always included, for page numbers and the table of contents.
 
 5. **The default family.** Text without a `font` prop uses the first family in stylesheet order. To pick another, name it with `font="Family"` on the text, or set it once in the theme:
 
@@ -79,7 +79,6 @@ You get one A4 page whose title uses the page's 700 face and whose body uses the
 
 - **"webFonts 'from-page' needs a DOM" in a Web Worker or in Node.** There is no `document` there. Pass `'preset-ko'` or a [Font manifest](./26-font-manifest.md) instead.
 - **A console warning about skipped cross-origin stylesheets, and the PDF uses other fonts.** The sheet that declares your fonts is on another origin without CORS headers. Serve it from your origin, or from a CDN that sends `Access-Control-Allow-Origin` (jsDelivr does), or write the same URLs in a manifest.
-- **Korean in a `Flow` header or footer is missing, while the body is fine.** Header and footer are functions that run during layout, so their characters are not scanned and the Korean subset piece is not downloaded. Put the same characters in the body, or use a manifest.
 - **The PDF ignores the page font and shows Helvetica or the preset.** The rule offers only `.otf`/`opentype`, `.eot`, `svg` or `local()` sources. Add a `.ttf`, `.woff` or `.woff2` source to the rule.
 - **Bold text is not bold.** The page declares only the 400 face. Add a `font-weight: 700` rule, or a variable face with a weight range.
 - **You replaced a font file but the PDF still shows the old one.** CacheStorage is keyed by URL. Change the URL (for example add `?v=2`) when the file changes.

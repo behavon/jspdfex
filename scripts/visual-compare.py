@@ -29,6 +29,7 @@ DPI, LEVEL, LIMIT = 50, 32, 0.01
 EXPECTED_VS_NODE = {
     "05-hybrid-svg-and-charts": "래스터 SVG 폴백: Node(examples/render-all.ts noRaster)는 canvas가 없어 1×1 투명 PNG를 넣고, 브라우저는 실제로 래스터화한다",
     "guide-30-theme-and-colors": "playground의 Theme 선택이 config.theme를 바꾼다 (examples/guide/30-theme-and-colors.tsx:11)",
+    "guide-42-chartjs": "Chart.js 캔버스 캡처: Node에는 브라우저 DOM 캔버스가 없어 안내 플레이스홀더를 넣고, 브라우저는 실제 Chart.js PNG를 캡처한다",
 }
 
 

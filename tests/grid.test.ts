@@ -22,6 +22,11 @@ describe('Grid 트랙 엔진', () => {
     expect(p.rects.get('fr')).toMatchObject({ x: 120, w: 1000 });
   });
 
+  it('회귀: cols={[]}는 끝나지 않는 대신 오류로 거부한다 (열 0개로 자식을 묶으면 반복이 진행하지 않는다)', async () => {
+    const p = makeProbe();
+    await expect(renderPdfToBytes(Document({}, Page({ p: 0 }, Grid({ cols: [] }, p.box('a')))))).rejects.toThrow(/empty track spec \[\]/);
+  });
+
   it('colDivider는 열 간격 중앙 세로선, rowDivider는 행 간격 중앙 가로선', async () => {
     const text = latin1(
       await renderPdfToBytes(

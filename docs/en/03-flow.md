@@ -99,13 +99,15 @@ You get as many A4 pages as the paragraphs need. Every page has a 48 px margin (
 | `flowPage` | `number` | Page number inside this flow, starting at 1. |
 | `sectionTitle` | `string \| undefined` | The flow's `sectionTitle`, replaced by the latest `PageBreak sectionTitle`. |
 
+These functions are called more than once per page: to measure, to draw, and once before layout with `{ page: 1, totalPages: 1, flowPage: 1 }` so that the fonts and Korean text they return are loaded. If a later page returns text in a font weight or family not seen on that first call, the font is loaded and the document is laid out again. Return the same node for the same `PageStampInfo` and keep the functions free of side effects.
+
 ## Common mistakes
 
 - **The header overlaps the content on some pages.** The header's height is measured once, on the first page, and that height is reserved on every page. Return a node of the same height every time; do not return `null` on one page and a box on another.
 - **Nothing sits between the paragraphs.** `gap` defaults to 0. Set `gap={12}` or similar.
 - **The header prints "undefined" where the title should be.** Neither the flow nor a `PageBreak` sets `sectionTitle`, so the field is `undefined`. Set `sectionTitle` on the `Flow`, or write a fallback such as `sectionTitle ?? 'Report'`.
 - **A long card jumps to the next page and leaves a gap.** Blocks are kept whole by default. Allow the card to be cut with `breakPolicy="split"`, described on [Page break](./05-page-break.md).
-- **A block is taller than a whole page and an `UNBREAKABLE_OVERFLOW` warning appears.** The block cannot be cut and does not fit even on an empty page. Split it into smaller blocks or let it split.
+- **A block is taller than a whole page and an `UNBREAKABLE_OVERFLOW` error appears in the diagnostics.** The block cannot be cut and does not fit even on an empty page. Split it into smaller blocks or let it split.
 - **The content starts a long way from the edge.** The default margin is 40 px, on top of any padding you set inside. Lower `margin` if you want less.
 
 ## Try it

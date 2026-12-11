@@ -1,6 +1,6 @@
 {
   "name": "behavon-jspdfex",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Declarative VNode layout engine on jsPDF: functional DSL and Zero-React JSX compile to print-grade vector PDF (Korean web fonts, .woff2/variable-font add-ons, flow pagination, tables, vector SVG)",
   "keywords": [
     "jspdf",
@@ -61,7 +61,7 @@
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "test": "node scripts/run-vitest.mjs run",
     "test:browser": "node tests/browser/run.mjs",
     "test:app": "node scripts/browser-app-check.mjs",
@@ -73,7 +73,7 @@
     "examples:react": "vite --config examples/react-behavon/vite.config.ts",
     "examples:react:build": "vite build --config examples/react-behavon/vite.config.ts",
     "examples:render": "vite-node --config vitest.config.ts examples/render-all.ts",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm run examples:render && npm test && npm run test:pack"
   },
   "peerDependencies": {
     "jspdf": "^4.2.1"
@@ -83,6 +83,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "behavon": "^0.3.0",
+    "chart.js": "^4.6.3",
     "jspdf": "^4.2.1",
     "playwright": "^1.65.2",
     "react": "^19.3.1",

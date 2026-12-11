@@ -217,10 +217,14 @@ function readXMins(glyf: Uint8Array, loca: Uint8Array, indexFormat: number, numG
   const gdv = new DataView(glyf.buffer, glyf.byteOffset, glyf.byteLength);
   const ldv = new DataView(loca.buffer, loca.byteOffset, loca.byteLength);
   const out = new Int16Array(numGlyphs);
+  if (loca.byteLength < (numGlyphs + 1) * (indexFormat === 0 ? 2 : 4)) fail('loca is shorter than numGlyphs + 1 entries');
   for (let i = 0; i < numGlyphs; i++) {
     const a = indexFormat === 0 ? ldv.getUint16(i * 2) * 2 : ldv.getUint32(i * 4);
     const b = indexFormat === 0 ? ldv.getUint16(i * 2 + 2) * 2 : ldv.getUint32(i * 4 + 4);
-    if (b - a >= 10) out[i] = gdv.getInt16(a + 2);
+    if (b - a >= 10) {
+      if (a + 4 > glyf.byteLength) fail('loca offset points past the end of glyf');
+      out[i] = gdv.getInt16(a + 2);
+    }
   }
   return out;
 }

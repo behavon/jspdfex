@@ -17,7 +17,10 @@ npm i behavon-jspdfex jspdf
 /** @jsxImportSource behavon-jspdfex */
 import { Document, Page, Flow, Section, Col, Row, Text, Table, Sparkline, downloadPdf } from 'behavon-jspdfex';
 
-const Report = ({ rows }: { rows: Row[] }) => (
+type SlaRow = { region: string; p95: number };
+const rows: SlaRow[] = [{ region: 'Seoul', p95: 142 }, { region: 'Tokyo', p95: 155 }];
+
+const Report = ({ rows }: { rows: SlaRow[] }) => (
   <Document title="Monthly report">
     <Page p={64} bg="#0F172A">
       <Text size={40} bold color="#FFFFFF">Monthly SLA Report</Text>
@@ -64,15 +67,15 @@ The manual lives in [`docs/en`](./docs/en/README.md) (English, primary) and [`do
 | Document structure | [Getting started](./docs/en/01-getting-started.md) · [Document and Page](./docs/en/02-document-and-page.md) · [Flow](./docs/en/03-flow.md) · [Section and bookmarks](./docs/en/04-section-and-bookmarks.md) · [Page break](./docs/en/05-page-break.md) · [Table of contents](./docs/en/06-table-of-contents.md) · [Multi-column](./docs/en/07-multi-column.md) |
 | Layout | [Col and Row](./docs/en/08-col-and-row.md) · [Sizes and spacing](./docs/en/09-sizes-and-spacing.md) · [Background, border and radius](./docs/en/10-background-border-radius.md) · [Grid](./docs/en/11-grid.md) · [ZBox and Anchor](./docs/en/12-zbox-and-anchor.md) |
 | Text | [Text](./docs/en/13-text.md) · [Rich text](./docs/en/14-rich-text.md) · [Footnote](./docs/en/15-footnote.md) |
-| Tables and charts | [Table](./docs/en/16-table.md) · [Sparkline](./docs/en/17-sparkline.md) · [ProgressBar](./docs/en/18-progress-bar.md) |
+| Tables and charts | [Table](./docs/en/16-table.md) · [Sparkline](./docs/en/17-sparkline.md) · [ProgressBar](./docs/en/18-progress-bar.md) · [Chart.js](./docs/en/42-chartjs.md) |
 | Media and custom drawing | [Image](./docs/en/19-image.md) · [Svg](./docs/en/20-svg.md) · [Custom](./docs/en/21-custom.md) |
 | Forms | [TextField](./docs/en/22-text-field.md) · [CheckBox](./docs/en/23-check-box.md) · [SelectField](./docs/en/24-select-field.md) |
 | Fonts | [Korean font preset](./docs/en/25-korean-font-preset.md) · [Font manifest](./docs/en/26-font-manifest.md) · [woff2 add-on](./docs/en/27-woff2-addon.md) · [Variable font add-on](./docs/en/28-variable-font-addon.md) · [Fonts from the page](./docs/en/29-fonts-from-page.md) |
 | Configuration and output | [Theme and colors](./docs/en/30-theme-and-colors.md) · [Overflow diagnostics](./docs/en/31-overflow-diagnostics.md) · [Debug flags](./docs/en/32-debug-flags.md) · [Output filters](./docs/en/33-output-filters.md) · [Output options and security](./docs/en/34-output-options-and-security.md) · [Rendering API](./docs/en/35-rendering-api.md) |
 | Runtimes and other ways to write | [Web Worker](./docs/en/36-web-worker.md) · [Node (SSR)](./docs/en/37-node-ssr.md) · [JSON templates](./docs/en/38-json-templates.md) · [DSL without JSX](./docs/en/39-dsl-without-jsx.md) |
-| React and behavon (not dependencies of behavon-jspdfex) | [React + behavon playground](./docs/en/40-react-behavon-playground.md) · [Worker render and 50× bench with behavon](./docs/en/41-react-behavon-worker-bench.md) |
+| Behavon and React (not dependencies of behavon-jspdfex) | [Behavon + React playground](./docs/en/40-react-behavon-playground.md) · [Worker render and 50× bench with behavon](./docs/en/41-react-behavon-worker-bench.md) |
 
-`llms.txt` at the package root is a one-page summary of the node vocabulary for AI coding agents.
+[`llms.txt`](./llms.txt) at the package root is a one-page summary of the node vocabulary for AI coding agents.
 
 ## Features
 
@@ -81,12 +84,12 @@ The manual lives in [`docs/en`](./docs/en/README.md) (English, primary) and [`do
 | Layout | `Col` / `Row` flexbox (gap, padding, flex, justify/align), `Grid` tracks (`1fr`, `auto`, px, `repeat()`), `ZBox` + `Anchor` overlays, multi-column prose |
 | Pagination | `<Flow>` auto page breaks with `header`/`footer`/`watermark` render functions, `1/N` stamping known before paint, `Section` bookmarks (`/Outlines`), `TableOfContents`, `#id` links, `breakPolicy`, decorated cards `boxBreak="slice"` |
 | Tables | 2-stage row height, `auto`/px/`fr` columns, zebra, dividers, header repeat on every page fragment, footer row, conditional colors, cells with any node (sparklines, bars, form fields) |
-| Text | Nested spans, `t\`…\`` tagged template, justify, underline/links, `<Footnote>`, cmap-based glyph fallback between families |
-| Charts | Pure-vector `Sparkline` / `ProgressBar`; `<Svg mode="vector">` converts SVG markup (paths, arcs, transforms, text) to PDF vectors; raster fallback only when filters/images are present |
+| Text | Nested spans, `` t`…` `` tagged template, justify, underline/links, `<Footnote>`, cmap-based glyph fallback between families |
+| Charts | Pure-vector `Sparkline` / `ProgressBar`; `<Svg mode="vector">` converts SVG markup (paths, arcs, transforms, text) to PDF vectors; `captureChartsSequentially` captures canvas charts such as Chart.js into PNG bytes for `<Image>` |
 | Media & forms | `<Image>` PNG/JPEG bytes or data URLs, `<Custom paint>` raw jsPDF drawing, AcroForm `TextField` / `CheckBox` / `SelectField` |
 | Fonts | TTF / WOFF out of the box; `behavon-jspdfex/woff2` add-on for `.woff2`; `behavon-jspdfex/variable-font` add-on instances `wght` axes; `webFonts: 'from-page'` reuses the page's `@font-face` by `unicode-range` |
 | Diagnostics | Overflows are reported (not thrown) with page, px amount, node path and JSX source location; debug flag layers; `measurePdf` dry run |
-| Runtimes | Browser main thread, module Web Worker (OffscreenCanvas raster fallback), Node ≥ 18 SSR (no DOM needed) |
+| Runtimes | Browser main thread, module Web Worker (vector SVG on its own; raster SVG through a page bridge `svgAdapter`), Node ≥ 18 SSR (no DOM needed) |
 
 ## Examples
 
@@ -94,20 +97,22 @@ All examples are bilingual: every example builds in English (default) or Korean 
 
 - `npm run playground` — Vite playground with an example list, paper/unit/orientation/theme, filters, debug flags, a **Language** selector, a 50× heap bench and a Worker render.
 - `npm run examples:render` — renders every example in Node into `examples/output/en/` and `examples/output/ko/` with an index (`examples/output/README.md`). The folder is git-ignored; regenerate it locally.
-- **Online**: every rendered PDF and both playgrounds are published by GitHub Pages at [behavon.github.io/jspdfex](https://behavon.github.io/jspdfex/) — [playground](https://behavon.github.io/jspdfex/playground/), [React + behavon](https://behavon.github.io/jspdfex/react/).
-- `npm run examples:react` — the React + behavon examples (manual pages 40 and 41): a React playground whose state lives in a behavon Model, and a Worker render / 50× bench owned by a behavon Resource. React and behavon are dev dependencies of this repository only.
+- **Online**: every rendered PDF and both playgrounds are published by GitHub Pages at [behavon.github.io/jspdfex](https://behavon.github.io/jspdfex/) — [playground](https://behavon.github.io/jspdfex/playground/), [Behavon + React](https://behavon.github.io/jspdfex/react/).
+- `npm run examples:react` — the Behavon + React examples (manual pages 40 and 41): a React playground whose state lives in a behavon Model, and a Worker render / 50× bench owned by a behavon Resource. Behavon and React are dev dependencies of this repository only.
 
 | Group | Folder | What it shows |
 | --- | --- | --- |
-| Guide examples 01–39 | [`examples/guide`](./examples/guide) | one small page per manual page: the same number as the page it belongs to |
-| React + behavon 40–41 | [`examples/react-behavon`](./examples/react-behavon) | React screen + behavon state + behavon-jspdfex render: playground with cancelled renders, Worker render and 50× bench with Stop |
+| Guide examples 01–39, 42 | [`examples/guide`](./examples/guide) | one small page per manual page: the same number as the page it belongs to |
+| Behavon + React 40–41 | [`examples/react-behavon`](./examples/react-behavon) | React screen + behavon state + behavon-jspdfex render: playground with cancelled renders, Worker render and 50× bench with Stop |
 | Feature sheets 01–05 | [`examples/features`](./examples/features) | coordinates/grid/zbox, typography & web fonts, dynamic tables & micro charts, page flow & bookmarks & stamping, hybrid SVG & charts |
 | Showcase A | [`examples/showcases/saas-executive-report`](./examples/showcases/saas-executive-report) | executive SaaS report: 8-column meta grid, KPI cards, vector time-series/donut charts, 15-column latency table |
 | Showcase B | [`examples/showcases/enterprise-invoice-statement`](./examples/showcases/enterprise-invoice-statement) | B2B invoice with 5/18/120 items, seal overlay, JSON template |
 | Showcase C | [`examples/showcases/memory-stress-and-worker-bench`](./examples/showcases/memory-stress-and-worker-bench) | 10-page stress report, heap bench, module Worker |
-| Samples 01–11 | [`examples/samples`](./examples/samples) | real-world document layouts rebuilt with fictional content and code-generated images: trademark guideline, rider-charter poster, research brief, supply-chain report, priority checklist form, legislative report, medical certification form, 11×17 poster, minimal invoice, recipe card, résumé |
+| Samples 01–12 | [`examples/samples`](./examples/samples) | real-world document layouts rebuilt with fictional content and code-generated images: trademark guideline, rider-charter poster, research brief, supply-chain report, priority checklist form, legislative report, medical certification form, 11×17 poster, minimal invoice, recipe card, résumé, A3 English practice exam with bundled open fonts |
 
 See [docs/en/examples-catalog.md](./docs/en/examples-catalog.md) for the full catalog.
+
+The [English practice exam](./docs/en/csat-english.md) uses local Nanum Myeongjo and Liberation Serif fonts, includes their licenses, and has a command to render just its three A3 pages in both languages.
 
 ## Fonts
 
@@ -163,7 +168,7 @@ writeFileSync('out.pdf', bytes);
 ## Cookbook
 
 - **Cover + table of contents**: a fixed `<Page>` with `<TableOfContents/>` before the `<Flow>`; bookmark page numbers are resolved in the layout pass.
-- **Cards that may split**: put them directly under `<Flow>`; `boxBreak="slice"` keeps the frame open at the cut, `"clone"` closes every fragment.
+- **Cards that may split**: put them directly under `<Flow>` and give them `breakPolicy="split"` (a `Col` stays in one piece by default; only `Section` and `Table` split by default). `boxBreak="slice"` keeps the frame open at the cut, `"clone"` closes every fragment.
 - **Conditional cell colors**: `color: (v) => (v > 200 ? 'danger' : v > 160 ? 'caution' : 'text')`, `bg: (v) => 'danger/12'`.
 - **JSON templates**: nodes are plain `{ type, props, children }`; bind `{{fields}}` in a JSON string, `JSON.parse`, render.
 - **Heap-stable batch generation**: render in a loop; every render disposes its jsPDF instance and layout cache. See

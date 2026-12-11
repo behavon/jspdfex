@@ -13,10 +13,22 @@ export type LayoutDiagnosticCode =
   /** <Flow> 내 분할 불가 단일 노드가 1페이지를 초과 (Phase 3) */
   | 'UNBREAKABLE_OVERFLOW'
   /** wrap 없는 컨테이너의 자식 폭 합계가 가용 폭을 초과 */
-  | 'HORIZONTAL_OVERFLOW';
+  | 'HORIZONTAL_OVERFLOW'
+  /** <Flow> 페이지가 제목(breakPolicy="avoidBreakAfter")으로 끝나고 그 뒤 내용은 다음 페이지에서 시작 */
+  | 'HEADING_SEPARATED'
+  /** `<Table rotate>`가 단일 단 <Flow>의 직속 자식이 아니어서(다단 배치 등) 돌리지 않고 그림 */
+  | 'TABLE_ROTATE_IN_COLUMNS';
+
+/** error: 내용이 상자·페이지 밖으로 그려지는 넘침. warning: 내용은 온전하고 배치만 알리는 것 (strictLayout·hasOverflow에 세지 않는다) */
+export type LayoutDiagnosticSeverity = 'error' | 'warning';
+
+export function severityOf(code: LayoutDiagnosticCode): LayoutDiagnosticSeverity {
+  return code === 'HEADING_SEPARATED' || code === 'TABLE_ROTATE_IN_COLUMNS' ? 'warning' : 'error';
+}
 
 export interface LayoutDiagnostic {
   code: LayoutDiagnosticCode;
+  severity: LayoutDiagnosticSeverity;
   /** 1-based */
   page: number;
   /** 초과 px (양수) */
@@ -46,6 +58,8 @@ export class DiagnosticsCollector {
   private readonly paths = new WeakMap<PdfNode, string>();
   private readonly overflowed = new WeakSet<PdfNode>();
   private readonly reported = new WeakMap<PdfNode, Set<LayoutDiagnosticCode>>();
+  /** 진단 → 그 진단을 낸 노드와 반올림 전 크기 (쪽을 고쳐 메시지를 다시 쓸 때 쓴다) */
+  private readonly origin = new WeakMap<LayoutDiagnostic, { node: PdfNode; measured: number; limit: number }>();
 
   /** 트리 전체의 노드 경로를 미리 계산한다 (O(N)). */
   indexTree(root: PdfNode): void {
@@ -74,21 +88,49 @@ export class DiagnosticsCollector {
     this.reported.set(node, seen);
     const overflowPx = Math.round((measuredSize - limitSize) * 100) / 100;
     const nodePath = this.pathOf(node);
-    const where = node.source ? ` (${node.source.fileName}:${node.source.lineNumber}:${node.source.columnNumber})` : '';
-    const axis = code === 'HORIZONTAL_OVERFLOW' ? 'width' : 'height';
     const diag: LayoutDiagnostic = {
       code,
+      severity: severityOf(code),
       page: this.page,
       overflowPx,
       measuredSize: Math.round(measuredSize * 100) / 100,
       limitSize: Math.round(limitSize * 100) / 100,
       nodePath,
-      message: `${code}: ${nodePath} ${axis} ${Math.round(measuredSize)}px exceeds ${Math.round(limitSize)}px by +${overflowPx}px on page ${this.page}${where}`,
+      message: '',
     };
     if (node.source) diag.source = node.source;
+    this.origin.set(diag, { node, measured: measuredSize, limit: limitSize });
+    diag.message = this.messageOf(diag);
     this.items.push(diag);
-    this.overflowed.add(node);
+    // 넘침 표시(flags 'overflow')는 넘친 노드에만 그린다
+    if (severityOf(code) === 'error') this.overflowed.add(node);
     return diag;
+  }
+
+  private messageOf(d: LayoutDiagnostic): string {
+    const o = this.origin.get(d) as { node: PdfNode; measured: number; limit: number };
+    const { code, nodePath, page } = d;
+    const src = o.node.source;
+    const where = src ? ` (${src.fileName}:${src.lineNumber}:${src.columnNumber})` : '';
+    const axis = code === 'HORIZONTAL_OVERFLOW' ? 'width' : 'height';
+    // HEADING_SEPARATED: measuredSize = 제목 뒤 내용의 첫 조각이 필요한 높이(간격 포함), limitSize = 제목 아래 남은 높이
+    return code === 'HEADING_SEPARATED'
+      ? `${code}: ${nodePath} ends page ${page}; the content after it needs ${Math.round(o.measured)}px but ${Math.round(o.limit)}px is left, so it starts on page ${page + 1}${where}`
+      : code === 'TABLE_ROTATE_IN_COLUMNS'
+        ? `${code}: ${nodePath} has rotate but is not a direct child of a single-column <Flow>, so it is drawn without rotation on page ${page}${where}`
+        : `${code}: ${nodePath} ${axis} ${Math.round(o.measured)}px exceeds ${Math.round(o.limit)}px by +${d.overflowPx}px on page ${page}${where}`;
+  }
+
+  /** 진단을 낸 노드 (이 수집기가 만든 진단만) */
+  nodeOf(diag: LayoutDiagnostic): PdfNode | undefined {
+    return this.origin.get(diag)?.node;
+  }
+
+  /** 이미 기록한 진단의 쪽을 고친다. <Flow>는 블록을 먼저 재고 나중에 쪽에 놓으므로, 잴 때는 놓일 쪽을 모른다 */
+  movePage(diag: LayoutDiagnostic, page: number): void {
+    if (diag.page === page || !this.origin.has(diag)) return;
+    diag.page = page;
+    diag.message = this.messageOf(diag);
   }
 
   hasOverflow(node: PdfNode): boolean {

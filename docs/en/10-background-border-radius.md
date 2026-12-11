@@ -62,7 +62,7 @@ You get a light gray page with a 320 px wide card (px is behavon-jspdfex's virtu
    <Row bg="radial-gradient(#FFFFFF, primary/40)" />
    ```
 
-   One opacity applies to the whole gradient: the first stop that has `/alpha` sets it.
+   Each color can have its own `/alpha`. `linear-gradient(to right, primary/100, primary/0)` fades out toward the right.
 
 4. **Draw a border.** `border` is one string: width in px, a style (`solid`, `dashed`, `dotted`; default `solid`), and a color (default a dark gray). The line is drawn inside the box edge. `"0"` means no border.
 
@@ -119,7 +119,7 @@ You get a light gray page with a 320 px wide card (px is behavon-jspdfex's virtu
 - **"invalid color alpha" error.** The part after `/` must be a number from 0 to 100, as in `primary/15`. Decimals like `/0.15` are not accepted.
 - **The border looks thinner than expected or is cut off.** The border is drawn inside the box edge, and a parent with `overflow="hidden"` can clip it. Give the parent padding, or move the border to the parent.
 - **A child's colored header pokes out of the rounded corners.** The parent has `radius` but not `overflow="hidden"`. Add it to the parent.
-- **The gradient direction is wrong.** Without an angle it runs top to bottom. Add `to right` or an angle such as `90deg` (left to right).
+- **The gradient direction is wrong.** Without an angle it runs top to bottom. Add a direction such as `to right` or an angle such as `90deg` (both run left to right).
 
 ## Try it
 

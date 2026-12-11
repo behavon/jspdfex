@@ -229,6 +229,35 @@ describe('paint 콘텐츠 스트림 (compat 모드: y는 H - y·f 로 뒤집힌�
     expect(text).toMatch(/\bsh\b/);
   });
 
+  it('회귀(BUG-010): stop마다 알파가 다르면 알파를 회색 셰이딩 소프트 마스크로 건다 (첫 알파를 전체에 걸지 않는다)', async () => {
+    const fade = latin1(await renderPdfToBytes(Document({}, Page({ p: 0 }, Col({ h: 100, bg: 'linear-gradient(90deg, #FF0000, #FF0000/0)' }))), RAW));
+    expect(fade).toMatch(/\/SMask << \/Type \/Mask \/S \/Luminosity \/G \d+ 0 R >>/);
+    expect(fade).toMatch(/\/FunctionType 2 \/Domain \[0 1\] \/C0 \[1\] \/C1 \[0\] \/N 1/);
+    // 마스크 셰이딩은 색 셰이딩과 같은 좌표를 쓴다
+    const coords = [...fade.matchAll(/\/Coords \[([^\]]+)\]/g)].map((m) => m[1]!.trim().split(/\s+/).map(Number));
+    expect(coords).toHaveLength(2);
+    coords[0]!.forEach((v, i) => expect(coords[1]![i]).toBeCloseTo(v, 3));
+    expect(fade).toMatch(/\/ColorSpace \/DeviceGray/);
+    // 쪽 내용이 마스크를 켜고(gs) 칠한다. 리소스 사전에 그 이름이 있다
+    expect(fade).toMatch(/\/BJXAM1 gs/);
+    expect(fade).toMatch(/\/ExtGState <<[^>]*\/BJXAM1 \d+ 0 R/);
+    // 전체에 건 반투명(/ca 0)은 없다: 예전에는 둘째 stop이 아니라 "알파가 있는 첫 stop"의 값이 전체에 걸렸다
+    expect(fade).not.toMatch(/\/ca 0\.?0*\n/);
+
+    // 가운데 stop이 있으면 구간별 함수를 잇는다
+    const three = latin1(await renderPdfToBytes(Document({}, Page({ p: 0 }, Col({ h: 100, bg: 'linear-gradient(90deg, #000000/0, #000000 30%, #000000/50)' }))), RAW));
+    expect(three).toMatch(/\/FunctionType 3 \/Domain \[0 1\] \/Functions \[.*\/C0 \[0\] \/C1 \[1\].*\/C0 \[1\] \/C1 \[0\.5\].*\] \/Bounds \[0\.3\] \/Encode \[0 1 0 1\]/);
+
+    // 알파가 모두 같으면 마스크 없이 GState 하나
+    const flat = latin1(await renderPdfToBytes(Document({}, Page({ p: 0 }, Col({ h: 100, bg: 'linear-gradient(90deg, #FF0000/50, #0000FF/50)' }))), RAW));
+    expect(flat).not.toContain('/SMask');
+    expect(flat).toMatch(/\/ca 0\.5/);
+    // 알파가 없으면 둘 다 없다
+    const opaque = latin1(await renderPdfToBytes(Document({}, Page({ p: 0 }, Col({ h: 100, bg: 'linear-gradient(90deg, #FF0000, #0000FF)' }))), RAW));
+    expect(opaque).not.toContain('/SMask');
+    expect(opaque).not.toContain('/ExtGState');
+  });
+
   it('radial-gradient → /Coords [cx cy 0 cx cy r], r = hypot(w/2, h/2)', async () => {
     const tree = Document({}, Page({ p: 0 }, Col({ w: 300, h: 400, bg: 'radial-gradient(#FFFFFF, #000000)' })));
     const text = latin1(await renderPdfToBytes(tree, RAW));
@@ -239,6 +268,21 @@ describe('paint 콘텐츠 스트림 (compat 모드: y는 H - y·f 로 뒤집힌�
     expect(c[2]).toBe(0);
     expect(c[5]).toBeCloseTo(250 * F, 4);
     expect(text).toMatch(/\/ShadingType 3/);
+  });
+
+  it('회귀: 방향이 다른 쪽의 그라디언트는 각자 자기 셰이딩을 쓴다 (쪽 사양별 컨텍스트가 키 번호를 1부터 다시 세면 jsPDF가 둘째 패턴을 버려 앞 쪽 것으로 칠한다)', async () => {
+    const tree = Document(
+      {},
+      Page({ p: 0 }, Col({ h: 100, bg: 'linear-gradient(90deg, #FF0000, #0000FF)' })),
+      Page({ p: 0, orientation: 'landscape' }, Col({ h: 300, bg: 'linear-gradient(180deg, #00FF00, #FFFF00)' })),
+    );
+    const text = latin1(await renderPdfToBytes(tree, RAW));
+    const coords = [...text.matchAll(/\/Coords \[([^\]]+)\]/g)].map((m) => m[1]!.trim().split(/\s+/).map(Number));
+    expect(coords).toHaveLength(2);
+    // 1쪽: 90deg → 가로선 (y 같음). 2쪽: 180deg → 세로선 (x 같음)
+    expect(coords[0]![1]).toBeCloseTo(coords[0]![3]!, 4);
+    expect(coords[1]![0]).toBeCloseTo(coords[1]![2]!, 4);
+    expect(coords[1]![1]).not.toBeCloseTo(coords[1]![3]!, 1);
   });
 });
 
@@ -368,6 +412,7 @@ describe('diagnostics (docs/ko/31)', () => {
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]).toEqual({
       code: 'BOX_VERTICAL_OVERFLOW',
+      severity: 'error',
       page: 1,
       overflowPx: 200,
       measuredSize: 300,

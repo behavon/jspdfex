@@ -1,4 +1,4 @@
-# TableOfContents (목차)
+# Table of contents (목차)
 
 > `TableOfContents`는 문서의 모든 북마크를 확정된 페이지 번호, 점선 리더, 클릭하면 이동하는 링크와 함께 나열합니다.
 
@@ -10,7 +10,7 @@
 
 ## 무엇인가요
 
-목차는 제목과 그 제목이 시작하는 페이지의 목록입니다. behavon-jspdfex에서는 번호를 직접 적지 않습니다. 노드에 `bookmark`(PDF 뷰어의 개요 패널에도 나타나는 제목. [Section과 북마크](./04-section-and-bookmarks.md)를 보세요)를 주면, `TableOfContents`가 북마크마다 한 행을 그립니다. 왼쪽에 제목, 오른쪽에 페이지 번호, 그 사이에 점선이 놓입니다. 각 행은 링크여서 PDF에서 클릭하면 그 페이지로 이동합니다.
+목차는 제목과 그 제목이 시작하는 페이지의 목록입니다. behavon-jspdfex에서는 번호를 직접 적지 않습니다. 노드에 `bookmark`(PDF 뷰어의 북마크 패널에도 나타나는 제목. [Section과 북마크](./04-section-and-bookmarks.md)를 보세요)를 주면, `TableOfContents`가 북마크마다 한 행을 그립니다. 왼쪽에 제목, 오른쪽에 페이지 번호, 그 사이에 점선이 놓입니다. 각 행은 링크여서 PDF에서 클릭하면 그 페이지로 이동합니다.
 
 목차가 1페이지에 있고 본문이 뒤에 와도 번호는 항상 맞습니다. behavon-jspdfex는 문서 전체의 레이아웃을 먼저 끝내고 그 뒤에 그리므로, 첫 페이지를 그릴 때 이미 모든 페이지 번호를 알고 있습니다.
 
@@ -58,13 +58,13 @@ await downloadPdf(<Report />, 'report.pdf');
    <TableOfContents size={12} rowGap={6} indent={28} />
    ```
 
-4. **리더를 없애거나 색을 바꿉니다.** `leader="none"`은 점선을 없앱니다. `color`는 제목 색, `pageColor`는 페이지 번호와 점선의 색입니다. 둘 다 색 토큰이나 16진수 색을 받고 `/투명도`를 붙일 수 있습니다.
+4. **리더를 없애거나 색을 바꿉니다.** `leader="none"`은 점선을 없앱니다. `color`는 제목 색, `pageColor`는 페이지 번호와 점선의 색입니다. 둘 다 색 토큰이나 16진수 색을 받고 `/불투명도`를 붙일 수 있습니다.
 
    ```tsx
    <TableOfContents leader="none" color="primary" pageColor="caution" />
    ```
 
-5. **`exclude`로 항목을 숨깁니다.** `exclude`는 빼고 싶은 북마크 제목의 목록입니다. 표지 `Page`에 `bookmark`를 주어 뷰어 개요에는 보이게 하되, 자기 목차에는 행으로 넣고 싶지 않을 때 씁니다.
+5. **`exclude`로 항목을 숨깁니다.** `exclude`는 빼고 싶은 북마크 제목의 목록입니다. 표지 `Page`에 `bookmark`를 주어 북마크 패널에는 보이게 하되, 자기 목차에는 행으로 넣고 싶지 않을 때 씁니다.
 
    ```tsx
    <Page bookmark="표지">
@@ -83,7 +83,7 @@ await downloadPdf(<Report />, 'report.pdf');
 | `indent` | `number` | `18` | 중첩 단계마다 더하는 왼쪽 들여쓰기(px). |
 | `leader` | `'dotted' \| 'none'` | `'dotted'` | 제목과 페이지 번호 사이에 점선을 그립니다. |
 | `exclude` | `string[]` | `[]` | 빼고 싶은 북마크 제목. |
-| `color` | `string` | `'text'` | 제목 색. 색 토큰이나 16진수 색에 `/투명도`를 붙일 수 있습니다. |
+| `color` | `string` | `'text'` | 제목 색. 색 토큰이나 16진수 색에 `/불투명도`를 붙일 수 있습니다. |
 | `pageColor` | `string` | `'muted'` | 페이지 번호와 점선의 색. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
 
@@ -91,7 +91,7 @@ await downloadPdf(<Report />, 'report.pdf');
 
 - **목차가 비어 있습니다.** `bookmark`를 가진 노드가 없기 때문입니다. `id`나 제목 글자는 세지 않습니다. 각 `Section`에 `bookmark="…"`를 붙이세요.
 - **"표지" 같은 원치 않는 행이 보입니다.** 표지 `Page`나 다른 노드가 자기 `bookmark`를 갖고 있기 때문입니다. 그 제목을 `exclude`에 넣으세요.
-- **페이지 번호가 전부 1이거나 이상합니다.** 본문이 목차와 같은 고정 `Page`에 있거나 여러 고정 `Page`에 있어서, 북마크가 모두 그 페이지에 놓였기 때문입니다. 본문을 `Flow`에 넣어 여러 페이지로 퍼지게 하세요.
+- **페이지 번호가 전부 1이거나 이상합니다.** 본문이 목차와 같은 고정 `Page`에 있거나 다른 고정 `Page`들에 있어서, 북마크가 모두 그 페이지에 놓였기 때문입니다. 본문을 `Flow`에 넣어 여러 페이지로 퍼지게 하세요.
 - **절이 중첩되어 있는데 행이 평평합니다.** 들여쓰기는 노드 트리를 따릅니다. 하위 `Section`을 부모 `Section` 뒤가 아니라 안에 넣으세요.
 - **긴 제목이 페이지 번호와 겹칩니다.** 제목은 줄여지지 않습니다. `bookmark` 글자를 짧게 하거나, `size`를 줄이거나, 더 넓은 컨테이너를 쓰세요.
 - **어떤 절이 목차에서 빠졌습니다.** 출력 필터나 `hidden`으로 제거되었거나 제목이 `exclude`에 들어 있기 때문입니다. 절을 출력에 남기고 `exclude` 목록을 확인하세요.

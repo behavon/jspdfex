@@ -4,6 +4,12 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Also run the full browser app check (every example, 3 browsers) and the visual comparison'
+        type: boolean
+        default: false
 
 jobs:
   check:
@@ -16,6 +22,49 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # Node has no canvas: raster <Svg> in these PDFs is a 1×1 transparent PNG (examples/render-all.ts noRaster).
+      # Real raster output is checked by the browser job below.
       - run: npm run examples:render
       - run: npm test
-      - run: npm run build
+      - run: npm run test:pack
+
+  # Library code in real browsers: the same tests/*.test.ts(x) files in Chromium, Firefox and WebKit
+  # (tests/browser/run.mjs; ssr.test.ts and requirements.test.ts are Node-only and skipped there).
+  # Then the app steps that exercise Web Workers and real SVG rasterization in Chromium:
+  # Worker render + bench (React and plain playground), overlapping renders (plainRace) and guide 36.
+  # Not run here (see the browser-full job): every example in every app and browser, the 50× heap bench, the visual comparison.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:browser
+      - run: node scripts/browser-app-check.mjs chromium
+        env:
+          STEPS: workerBench,plainWorker,plainRace,guide36
+
+  # Manual, before a release: everything the browser job leaves out.
+  browser-full:
+    if: github.event_name == 'workflow_dispatch' && inputs.full
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: pip install pymupdf numpy
+      - run: npm run examples:render
+      - run: npm run test:app
+      - run: npm run test:visual

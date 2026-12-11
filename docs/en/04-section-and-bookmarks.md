@@ -53,7 +53,7 @@ You get a one-page PDF whose bookmark panel shows "1. Overview" with "1.1 Scope"
 
 3. **Nest sections for a tree.** A `Section` inside a `Section` becomes a child entry in the panel. There is no depth limit. Sections that follow each other at the same level stay siblings.
 
-4. **Make a link target with `id` and jump to it with `link="#id"`.** `id` is any string, unique in the document; the page where that node lands becomes the target. `link` on a `Text` makes the words clickable. Use `color="primary"` and `underline` so the reader can see it.
+4. **Make a link target with `id` and jump to it with `link="#id"`.** `id` is any string, unique in the document; the page where that node lands becomes the target. `link` on a `Text` makes the whole text box clickable (one link area). Use `color="primary"` and `underline` so the reader can see it.
 
    ```tsx
    <Text size={13} color="primary" underline link="#data">Go to 2. Data</Text>
@@ -84,16 +84,16 @@ You get a one-page PDF whose bookmark panel shows "1. Overview" with "1.1 Scope"
 | `p`, `px`, `py`, `pt`, `pr`, `pb`, `pl` | `number` | `0` | Padding in px (behavon-jspdfex's virtual pixel; see [Sizes and spacing](./09-sizes-and-spacing.md)). |
 | `w`, `h`, `minH`, `maxH`, `flex` | `number` | – | Size, as on `Col`. See [Col and Row](./08-col-and-row.md). |
 | `justify`, `align`, `wrap`, `reverse`, `divider`, `rowGap` | | | Stacking options, as on `Col`. See [Col and Row](./08-col-and-row.md). |
-| `bg`, `border`, `borderTop`…, `radius`, `overflow` | | | Decoration, as on `Col`. See [Background, border, radius](./10-background-border-radius.md). |
+| `bg`, `border`, `borderTop`…, `radius`, `overflow` | | | Decoration, as on `Col`. See [Background, border and radius](./10-background-border-radius.md). |
 | `span` | `1 \| 'all'` | `1` | Full-width block inside a multi-column flow. See [Multi-column](./07-multi-column.md). |
-| `label`, `id`, `flag`, `tag`, `hidden` | | | Shared by every node. See [Debug flags](./32-debug-flags.md) and [Output filters](./33-output-filters.md). |
+| `label`, `flag`, `tag`, `hidden` | | | Shared by every node. See [Debug flags](./32-debug-flags.md) and [Output filters](./33-output-filters.md). |
 
 ## Common mistakes
 
 - **The bookmark panel is empty.** No node has `bookmark`, or the viewer hides the panel by default. Add `bookmark` to a `Section` and open the panel from the viewer's sidebar.
 - **"1.1" shows at the same level as "1."** The two sections are siblings, not nested. Put the "1.1" `Section` inside the "1." `Section`.
 - **The link does nothing.** The `#` is missing, or no node has that `id`, or the target's page was removed by a page filter. Check that `link="#data"` matches `id="data"` exactly.
-- **The whole paragraph is clickable, not one word.** `link` on a `Text` covers every word of that text. Wrap the word in its own nested `Text` with `link`; see [Rich text](./14-rich-text.md).
+- **The whole paragraph is clickable, not one word.** `link` on a `Text` covers the whole box of that text. Wrap the word in its own nested `Text` with `link`; see [Rich text](./14-rich-text.md).
 - **A bookmarked card was cut in two and the bookmark points at the first half.** That is the default: a section splits between its children. Set `breakPolicy="keepTogether"` to move the card whole.
 - **Two sections have the same `id` and the link goes to the wrong one.** The first node with the `id` wins. Make ids unique.
 

@@ -27,8 +27,8 @@ const KO = {
   fields: [
     { field: 'pageCount', type: 'number', meaning: '출력된 페이지 수 (pages 필터 적용 후)', who: '1 · 2 · 5' },
     { field: 'totalPages', type: 'number', meaning: '레이아웃이 만든 전체 페이지 수 (pages 필터 전)', who: '1 · 2 · 5' },
-    { field: 'diagnostics', type: 'LayoutDiagnostic[]', meaning: '넘침 진단 목록. 비어 있으면 모두 들어맞은 것', who: '1 · 2 · 5' },
-    { field: 'hasOverflow', type: 'boolean', meaning: 'diagnostics.length > 0', who: '1 · 2 · 5' },
+    { field: 'diagnostics', type: 'LayoutDiagnostic[]', meaning: '넘침(error)과 경고(warning) 진단 목록. 비어 있으면 모두 들어맞고 경고도 없는 것', who: '1 · 2 · 5' },
+    { field: 'hasOverflow', type: 'boolean', meaning: "severity가 'error'인 진단이 있으면 true (경고는 세지 않음)", who: '1 · 2 · 5' },
     { field: 'blob', type: 'Blob', meaning: 'application/pdf 바이트', who: '2' },
   ],
   exampleTitle: '35 · Rendering API',
@@ -53,8 +53,8 @@ const EN: typeof KO = {
   fields: [
     { field: 'pageCount', type: 'number', meaning: 'Pages in the output (after the pages filter)', who: '1 · 2 · 5' },
     { field: 'totalPages', type: 'number', meaning: 'Pages the layout produced (before the pages filter)', who: '1 · 2 · 5' },
-    { field: 'diagnostics', type: 'LayoutDiagnostic[]', meaning: 'Overflow diagnostics. Empty means everything fit', who: '1 · 2 · 5' },
-    { field: 'hasOverflow', type: 'boolean', meaning: 'diagnostics.length > 0', who: '1 · 2 · 5' },
+    { field: 'diagnostics', type: 'LayoutDiagnostic[]', meaning: 'Overflow (error) and warning diagnostics. Empty means everything fit and there is no warning', who: '1 · 2 · 5' },
+    { field: 'hasOverflow', type: 'boolean', meaning: "true when a diagnostic has severity 'error' (warnings are not counted)", who: '1 · 2 · 5' },
     { field: 'blob', type: 'Blob', meaning: 'The application/pdf bytes', who: '2' },
   ],
   exampleTitle: '35 · Rendering API',

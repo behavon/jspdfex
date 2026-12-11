@@ -12,7 +12,7 @@
 
 A Web Worker is a script that the browser runs on a separate thread. Code on the main thread, where the page lives, keeps responding to clicks and scrolling while the worker is busy. Rendering a PDF is pure computation: layout, text measurement and font embedding. A report with many pages or a large table can take hundreds of milliseconds, and on the main thread that time shows as a frozen page.
 
-behavon-jspdfex needs no DOM to render, so the whole render can move into a worker. The pattern has three parts: the page sends plain data, the worker builds the node tree and calls `renderPdfToBytes`, and the worker posts the resulting `Uint8Array` back. Only two options depend on the page itself and must change: `downloadPdf` and `webFonts: 'from-page'`.
+behavon-jspdfex needs no DOM to render, so the whole render can move into a worker. The pattern has three parts: the page sends plain data, the worker builds the node tree and calls `renderPdfToBytes`, and the worker posts the resulting `Uint8Array` back. Only two things depend on the page and must change: the `downloadPdf` call and `webFonts: 'from-page'` (raster SVG also needs a page bridge; see below).
 
 The worker is a "module worker" (`type: 'module'`), so it can `import` from `behavon-jspdfex` like any other file.
 
@@ -25,7 +25,7 @@ import { Document, Page, Text, renderPdfToBytes } from 'behavon-jspdfex';
 self.onmessage = async (e: MessageEvent<{ title: string }>) => {
   const tree = Document({ title: e.data.title }, Page({ p: 48 }, Text({ size: 24, bold: true }, e.data.title)));
   const bytes = await renderPdfToBytes(tree, { webFonts: 'preset-ko' });
-  self.postMessage(bytes, [bytes.buffer]);
+  self.postMessage(bytes, { transfer: [bytes.buffer] });
 };
 ```
 
@@ -53,7 +53,7 @@ You get one A4 page with the title in large bold text, shown in an `<iframe>` on
 
 3. **Render with `renderPdfToBytes`.** It returns a `Uint8Array` and needs no `document`, `window` or `Blob` URL. If you also want the page count or the layout diagnostics, use `renderPdf` and read `blob.arrayBuffer()`; see [Rendering API](./35-rendering-api.md).
 
-4. **Transfer the bytes.** The second argument of `postMessage` is a list of buffers to hand over instead of copy. After `postMessage(result, [bytes.buffer])` the worker's copy is empty, so do not read `bytes` afterwards:
+4. **Transfer the bytes.** The second argument of `postMessage` is a list of buffers to hand over instead of copying. After `postMessage(result, [bytes.buffer])` the worker's copy is empty, so do not read `bytes` afterwards:
 
    ```ts
    self.postMessage({ id, ok: true, bytes }, [bytes.buffer]);
@@ -74,7 +74,7 @@ You get one A4 page with the title in large bold text, shown in an `<iframe>` on
 | `webFonts: 'preset-ko'` or omitted | render config | yes | Downloads with `fetch` and caches with the worker's `caches`. |
 | `webFonts: { families }` | render config | yes | URLs or `Uint8Array` bytes. Bytes can be posted from the page. |
 | `webFonts: 'from-page'` | render config | no | Throws: needs the page's stylesheets. The example swaps it for `'preset-ko'`. |
-| `import 'behavon-jspdfex/woff2'` | worker | with a decoder | Browsers have no Brotli; call `installWoff2({ decodeBrotli })` in the worker. See [WOFF2 add-on](./27-woff2-addon.md). |
+| `import 'behavon-jspdfex/woff2'` | worker | with a decoder | Browsers have no Brotli; call `installWoff2({ decodeBrotli })` in the worker. See [woff2 add-on](./27-woff2-addon.md). |
 | `<Svg>` raster fallback | render | not on its own | A worker has `OffscreenCanvas` but cannot decode SVG: Chromium's `createImageBitmap` rejects SVG blobs and there is no `Image`. Pass a `svgAdapter` that asks the page to rasterize and posts the PNG back, as the showcase worker does ([svg-raster-bridge.ts](../../examples/showcases/memory-stress-and-worker-bench/svg-raster-bridge.ts)). |
 | `postMessage(msg, [bytes.buffer])` | worker | yes | Transfers the buffer without a copy. |
 | `type: 'module'` | `new Worker` | required | Lets the worker `import`. With Vite also set `worker: { format: 'es' }`. |
@@ -101,4 +101,4 @@ You get one A4 page with the title in large bold text, shown in an `<iframe>` on
 - [Node (SSR)](./37-node-ssr.md): the same no-DOM rules on a server.
 - [JSON templates](./38-json-templates.md): a way to post a whole document to a worker as data.
 - [Font manifest](./26-font-manifest.md): font URLs or bytes that work without the page.
-- [WOFF2 add-on](./27-woff2-addon.md): how to supply a Brotli decoder in the browser.
+- [woff2 add-on](./27-woff2-addon.md): how to supply a Brotli decoder in the browser.

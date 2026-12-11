@@ -85,18 +85,18 @@ Render options:
 | `includeTags` | `string[]` | – | Keep tagged nodes only when one of their tags is listed. Untagged nodes are kept. |
 | `excludeTags` | `string[]` | – | Drop nodes that have one of the listed tags. |
 | `excludeTypes` | `string[]` | – | Drop nodes of the listed types, such as `'image'`. |
-| `hideMode` | `'collapse' \| 'placeholder'` | `'collapse'` | How nodes dropped by the four options above disappear. |
+| `hideMode` | `'collapse' \| 'placeholder'` | `'collapse'` | How nodes dropped by `includeTags`, `excludeTags`, `excludeTypes` and `filterNode` disappear. |
 | `filterNode` | `(node) => boolean \| 'collapse' \| 'placeholder'` | – | Custom decision per node. `false` uses `hideMode`; a mode overrides it. |
 
 ## Common mistakes
 
 - **The render throws `<Document> needs at least one <Page> or <Flow>`.** Your filter removed every page, for example an `includeTags` list that does not match the tag on the `Page`. Keep pages untagged, or include their tag.
 - **Rendering or `measurePdf` throws `the document produced no page`.** The layout produced no page at all: a `Flow` with no content, a `Flow` holding only `PageBreak`s, or a `Flow` whose children a filter removed. Make sure at least one child of the `Flow` stays after filtering.
-- **`pages: [2]` prints the second `Page` I wrote, not the second output page.** It prints output page 2. A `Flow` before it may have produced several pages. Count pages as the viewer shows them.
+- **`pages: [2]` prints a different page from the second `Page` I wrote.** `pages` counts output pages: a `Flow` before it may have produced several pages. Count pages as the viewer shows them.
 - **The header still says `2 / 10` although I printed only two pages.** By design: `pages` runs after layout and the numbers of the full document are kept.
 - **A placeholder leaves a blank hole in a table.** That is what `placeholder` does. Use `collapse` for table rows and other content that should close up.
 - **Tagged nodes disappear although I only set `includeTags`.** `includeTags` drops every tagged node that is not in the list. Add the tag to the list or remove the tag from the node.
-- **The Korean font is still loaded although the Korean footer is excluded.** Only when the footer is a placeholder: placeholder nodes are measured, so their fonts load. Collapsed nodes do not load fonts.
+- **The Korean font is still loaded although the Korean footer is excluded.** This happens only when the footer is hidden as a placeholder: placeholder nodes are measured, so their fonts load. Collapsed nodes do not load fonts.
 
 ## Try it
 

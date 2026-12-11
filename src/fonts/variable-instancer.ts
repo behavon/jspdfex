@@ -457,9 +457,13 @@ export function instanceVariableFont(ttf: Uint8Array, location: Record<string, n
   const hmtx = tables.get('hmtx') ?? fail('missing hmtx');
   const glyf = tables.get('glyf') ?? fail('missing glyf (CFF2 variable fonts are not supported)');
   const loca = tables.get('loca') ?? fail('missing loca');
+  if (head.length < 54 || maxp.length < 6 || hhea.length < 36) fail('head, maxp or hhea table is too short');
   const longLoca = new DataView(head.buffer, head.byteOffset, head.byteLength).getInt16(50) === 1;
   const numGlyphs = new DataView(maxp.buffer, maxp.byteOffset, maxp.byteLength).getUint16(4);
   const numHMetrics = new DataView(hhea.buffer, hhea.byteOffset, hhea.byteLength).getUint16(34);
+  if (numHMetrics < 1) fail('hhea.numberOfHMetrics is 0');
+  if (hmtx.length < numHMetrics * 4 + Math.max(0, numGlyphs - numHMetrics) * 2) fail('hmtx is shorter than hhea/maxp say');
+  if (loca.length < (numGlyphs + 1) * (longLoca ? 4 : 2)) fail('loca is shorter than numGlyphs + 1 entries');
   const hdv = new DataView(hmtx.buffer, hmtx.byteOffset, hmtx.byteLength);
   const advanceOf = (gid: number) => hdv.getUint16(Math.min(gid, numHMetrics - 1) * 4);
   const lsbOf = (gid: number) => (gid < numHMetrics ? hdv.getInt16(gid * 4 + 2) : hdv.getInt16(numHMetrics * 4 + (gid - numHMetrics) * 2));

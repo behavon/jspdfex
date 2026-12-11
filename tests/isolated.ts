@@ -32,7 +32,7 @@ export async function runIsolated(s: Scenario, timeoutMs: number): Promise<Isola
     });
   }
   const { spawnSync } = await import('node:child_process');
-  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -42,7 +42,13 @@ export async function runIsolated(s: Scenario, timeoutMs: number): Promise<Isola
   const script = join(dir, 'run.ts');
   writeFileSync(script, `import { runScenario } from '${entry}';\nconsole.log(JSON.stringify(await runScenario(${JSON.stringify(s)})));\n`);
   const viteNode = join(repo, 'node_modules/vite-node/vite-node.mjs');
-  const r = spawnSync(process.execPath, [viteNode, '--root', repo, script], { cwd: repo, timeout: timeoutMs, encoding: 'utf8' });
+  const r = (() => {
+    try {
+      return spawnSync(process.execPath, [viteNode, '--root', repo, script], { cwd: repo, timeout: timeoutMs, encoding: 'utf8' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  })();
   if (r.error) return { ok: false, error: `${String(r.error)} signal=${r.signal} stderr=${r.stderr}` };
   if (r.status !== 0) return { ok: false, error: `exit ${r.status}: ${r.stderr}` };
   const line = r.stdout.trim().split('\n').pop() ?? '';

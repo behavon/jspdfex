@@ -63,7 +63,7 @@ You get one A4 page with a heading and four paragraphs in two equal columns, 24 
    </MultiCol>
    ```
 
-4. **Choose the fill order.** Without `h`, a `MultiCol` balances: it finds the smallest band height at which all blocks fit and both columns end about together (`fill="balance"`). With `h`, it fills the first column up to `h`, then the next (`fill="sequential"`). You can set `fill` explicitly either way. If `h` is too small for the content, the box reports an overflow diagnostic (see [Overflow diagnostics](./31-overflow-diagnostics.md)).
+4. **Choose the fill order.** Without `h`, a `MultiCol` balances: it finds the smallest band height at which all blocks fit and the columns end at about the same height (`fill="balance"`). With `h`, it fills the first column up to `h`, then the next (`fill="sequential"`). You can set `fill` explicitly either way. If `h` is too small for the content, the box reports an overflow diagnostic (see [Overflow diagnostics](./31-overflow-diagnostics.md)).
 
    ```tsx
    <MultiCol cols={2} h={80} fill="sequential" gap={6}>…</MultiCol>

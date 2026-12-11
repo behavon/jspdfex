@@ -4,7 +4,8 @@
  * 검증 항목
  *  - <Svg mode="vector">(기본 auto): 도넛·라인 SVG를 래스터 없이 PDF 패스로 직변환 — 확대해도 선명, 이미지 객체 0
  *  - <Svg mode="raster">: 같은 SVG를 OffscreenCanvas 래스터(pixelRatio 3)로 — 비교용. mode="auto"는 filter/image 등이 있을 때만 래스터
- *  - captureChartsSequentially: 단 1개의 분리 <canvas>를 재사용해 Chart.js류 캔버스 차트를 순차 PNG Uint8Array로 캡처 (Base64 0회, DOM 마운트 없음)
+ *  - captureChartsSequentially: 항목마다 분리 <canvas>를 새로 만들어 그리고·캡처하고·0×0으로 반납한다(한 번에 하나만 살아 있음).
+ *    Chart.js류 캔버스 차트를 순차 PNG Uint8Array로 캡처 (Base64 0회, DOM 마운트 없음)
  *  - <Image src={Uint8Array}> + alias 중복 제거, config.imageCompression='FAST'
  */
 import { Col, Row, Text, Image, Svg, Document, Page, captureChartsSequentially } from 'behavon-jspdfex';
@@ -22,7 +23,7 @@ const KO = {
   rasterTitle: 'Svg mode="raster" · 같은 도넛 (OffscreenCanvas, pixelRatio 3)',
   rasterNote: '비교용. mode="auto"(기본)는 filter·image·mask 같은 래스터 전용 요소가 있을 때만 이 경로를 탄다.',
   lineTitle: 'Svg (auto → vector) · 라인 + 그라디언트 배경(첫 stop 색 근사) + 점',
-  chartsTitle: 'captureChartsSequentially · 단일 분리 캔버스 재사용 → Uint8Array PNG → Image(alias 중복 제거)',
+  chartsTitle: 'captureChartsSequentially · 항목마다 분리 캔버스 하나씩 → Uint8Array PNG → Image(alias 중복 제거)',
   aliasNote: '아래 축소본은 alias="bars"가 같아 PDF 안에 다시 저장되지 않는다.',
   noCanvas: '(이 런타임에는 canvas가 없어 캡처를 건너뛰었다)',
   cacheNote: '래스터 SVG는 세션 간 16MB LRU 캐시에 남고, 세션 끝에 캔버스는 0×0으로 반환된다. 벡터 SVG는 캐시가 필요 없다.',
@@ -38,7 +39,7 @@ const EN: typeof KO = {
   rasterTitle: 'Svg mode="raster" · same donut (OffscreenCanvas, pixelRatio 3)',
   rasterNote: 'For comparison. mode="auto" (default) takes this path only when raster-only elements such as filter, image or mask are present.',
   lineTitle: 'Svg (auto → vector) · line + gradient background (first stop color approximated) + dots',
-  chartsTitle: 'captureChartsSequentially · single detached canvas reused → Uint8Array PNG → Image (alias dedup)',
+  chartsTitle: 'captureChartsSequentially · one detached canvas per item → Uint8Array PNG → Image (alias dedup)',
   aliasNote: 'The thumbnail below shares alias="bars", so it is not stored again inside the PDF.',
   noCanvas: '(No canvas in this runtime; capture was skipped)',
   cacheNote: 'Rasterized SVGs stay in a 16MB LRU cache across sessions, and the canvas is returned to 0×0 at session end. Vector SVGs need no cache.',
@@ -73,7 +74,7 @@ function drawBars(canvas: HTMLCanvasElement | OffscreenCanvas, values: number[])
   g.stroke();
 }
 
-/** 브라우저: captureChartsSequentially(단일 캔버스 재사용). Node: OffscreenCanvas 있으면 직접, 없으면 null */
+/** 브라우저: captureChartsSequentially(항목마다 새 캔버스, 한 번에 하나). Node: OffscreenCanvas 있으면 직접, 없으면 null */
 async function captureCharts(): Promise<Record<string, Uint8Array> | null> {
   const values = [42, 58, 35, 77, 64, 91, 70];
   if (typeof document !== 'undefined') {
@@ -193,8 +194,8 @@ const example: FeatureExample = {
     ko: '05 · 벡터 SVG · 캔버스 차트 캡처',
   },
   description: {
-    en: 'Svg mode vector/raster/auto direct-conversion comparison, captureChartsSequentially single-canvas capture, alias dedup, FAST compression',
-    ko: 'Svg mode vector/raster/auto 직변환 비교, captureChartsSequentially 단일 캔버스 캡처, alias 중복 제거, FAST 압축',
+    en: 'Svg mode vector/raster/auto direct-conversion comparison, captureChartsSequentially one-canvas-at-a-time capture, alias dedup, FAST compression',
+    ko: 'Svg mode vector/raster/auto 직변환 비교, captureChartsSequentially 한 번에 캔버스 하나 캡처, alias 중복 제거, FAST 압축',
   },
   build,
   config: { imageCompression: 'FAST' },

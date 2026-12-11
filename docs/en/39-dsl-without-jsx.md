@@ -10,7 +10,7 @@
 
 ## What it is
 
-JSX is a syntax the TypeScript compiler turns into function calls: `<Col gap={8}>…</Col>` becomes a call to `Col`. In behavon-jspdfex those functions are public, so you can call them yourself. The result is the same node tree, byte for byte the same PDF, and no `jsx` or `jsxImportSource` setting is needed. This way of writing is called the DSL, short for domain-specific language.
+JSX is a syntax the TypeScript compiler turns into function calls: `<Col gap={8}>…</Col>` becomes a call to `Col`. In behavon-jspdfex those functions are public, so you can call them yourself. The result is the same node tree and the same PDF (only the per-render `/ID` and creation date differ, as with any two renders), and no `jsx` or `jsxImportSource` setting is needed. This way of writing is called the DSL, short for domain-specific language.
 
 Use the DSL when your project has no JSX build step, when you generate documents from plain data on a server, or when you prefer ordinary function calls. You can also mix the two: a JSX component may return DSL nodes and the other way round.
 
@@ -104,7 +104,7 @@ You get one A4 page with a 24 px bold heading and a sentence under it, exactly w
 - **Error `Cannot read properties of undefined` while rendering.** The props object is not the first argument, so it was taken as a child: `Col(Text('a'), { gap: 8 })`. Only `Text` accepts props after the text. Move the props object to the front.
 - **`t.bold('142')` gives a type error or shows nothing.** `t.bold` takes the size and color and returns a function. Call that function with the text: `t.bold(28)('142')`.
 - **A `0` appears on the page.** `count && Text(...)` with `count` equal to `0` yields the number `0`, which is drawn as text. Write `count > 0 && Text(...)`.
-- **A list renders once instead of per item.** You passed the array as a nested array inside another array by mistake, or forgot `.map`. Arrays are flattened at any depth, so check that each item returns a node.
+- **A list renders once instead of per item.** `.map` is missing, or its callback returns one node for the whole list. Arrays are flattened at any depth, so nesting is not the cause; check that `.map` returns one node per item.
 
 ## Try it
 

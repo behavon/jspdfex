@@ -1,18 +1,18 @@
 # Multi-column (다단)
 
-> `MultiCol`은 상자 안에서 자식을 두 개 이상의 단으로 흘려 넣고, `Flow`의 `cols`는 페이지 전체를 그렇게 만듭니다. `span="all"` 자식은 단을 끊고 전체 폭을 차지합니다.
+> `MultiCol`은 상자 안에서 자식을 두 개 이상의 단으로 흘려 넣고, `Flow`의 `cols`는 페이지 전체를 그렇게 만듭니다. `span="all"` 자식은 단을 끊고 전체 너비을 차지합니다.
 
 **이 문서에서 배우는 것**
 
 - `MultiCol`로 글을 단으로 배치하는 법과 `Flow cols`로 페이지 전체를 다단으로 만드는 법
 - 단 너비·간격·구분선·채우는 순서가 동작하는 방식
-- `span="all"`로 단 띠 사이에 전체 폭 제목을 넣는 법
+- `span="all"`로 단 띠 사이에 전체 너비 제목을 넣는 법
 
 ## 무엇인가요
 
 신문처럼 단을 나누면 짧은 문단이 긴 줄 없이 페이지 너비를 쓸 수 있습니다. behavon-jspdfex에는 두 가지 방법이 있습니다. `MultiCol`은 상자입니다. 어디든(`Page` 위, 카드 안, `Flow`의 블록 하나로) 놓으면 자식이 첫 단을 위에서 아래로 채운 뒤 둘째 단으로 넘어갑니다. `Flow`(스스로 페이지를 나누는 영역. [Flow](./03-flow.md)를 보세요)의 `cols`는 그 `Flow`의 모든 페이지를 다단으로 만들고, 글은 한 페이지의 마지막 단에서 다음 페이지의 첫 단으로 이어집니다.
 
-`MultiCol`이나 `Flow`의 자식 하나하나가 블록입니다. 블록은 보통 통째로 다음 단으로 넘어갑니다. `Section`과 `Table`은 기본으로 나뉘고, `Text`는 `breakPolicy="split"`을 주면 줄 단위로 나뉩니다([페이지 나눔](./05-page-break.md)을 보세요). 단이 가로로 나란히 놓인 한 줄을 띠라고 부릅니다. `span="all"` 자식은 현재 띠를 끝내고 전체 폭을 차지하며, 그 아래에서 다음 띠가 시작됩니다.
+`MultiCol`이나 `Flow`의 자식 하나하나가 블록입니다. 블록은 보통 통째로 다음 단으로 넘어갑니다. `Section`과 `Table`은 기본으로 나뉘고, `Text`는 `breakPolicy="split"`을 주면 줄 단위로 나뉩니다([페이지 나누기](./05-page-break.md)을 보세요). 단이 가로로 나란히 놓인 한 줄을 띠라고 부릅니다. `span="all"` 자식은 현재 띠를 끝내고 전체 너비을 차지하며, 그 아래에서 다음 띠가 시작됩니다.
 
 ## 가장 작은 예제
 
@@ -50,20 +50,20 @@ A4 한 페이지에 제목 하나와 네 문단이 24px 간격의 같은 너비 
    <MultiCol cols={3} colGap={20} colDivider="0.5 solid border" gap={8}>…</MultiCol>
    ```
 
-3. **`span="all"`로 전체 폭 블록을 넣습니다.** 어떤 자식이든 `span="all"`을 가질 수 있습니다. 그 자식은 모든 단을 가로질러 혼자 놓이고, 뒤의 자식들은 새 띠에서 다시 단을 시작합니다.
+3. **`span="all"`로 전체 너비 블록을 넣습니다.** 어떤 자식이든 `span="all"`을 가질 수 있습니다. 그 자식은 모든 단을 가로질러 혼자 놓이고, 뒤의 자식들은 새 띠에서 다시 단을 시작합니다.
 
    ```tsx
    <MultiCol cols={2} gap={8}>
      <Text>…</Text>
      <Text>…</Text>
      <Col span="all" py={6} borderBottom="1 solid primary">
-       <Text size={14} semibold>전체 폭 제목</Text>
+       <Text size={14} semibold>전체 너비 제목</Text>
      </Col>
      <Text>…</Text>
    </MultiCol>
    ```
 
-4. **채우는 순서를 고릅니다.** `h`가 없으면 `MultiCol`은 균형을 맞춥니다. 모든 블록이 들어가면서 두 단이 거의 같이 끝나는 가장 작은 띠 높이를 찾습니다(`fill="balance"`). `h`가 있으면 첫 단을 `h`까지 채우고 다음 단으로 넘어갑니다(`fill="sequential"`). 어느 쪽이든 `fill`을 직접 지정할 수 있습니다. `h`가 내용보다 작으면 상자가 넘침 진단을 보고합니다([넘침 진단](./31-overflow-diagnostics.md)을 보세요).
+4. **채우는 순서를 고릅니다.** `h`가 없으면 `MultiCol`은 균형을 맞춥니다. 모든 블록이 들어가면서 단들이 거의 같은 높이에서 끝나는 가장 작은 띠 높이를 찾습니다(`fill="balance"`). `h`가 있으면 첫 단을 `h`까지 채우고 다음 단으로 넘어갑니다(`fill="sequential"`). 어느 쪽이든 `fill`을 직접 지정할 수 있습니다. `h`가 내용보다 작으면 상자가 넘침 진단을 보고합니다([넘침 진단](./31-overflow-diagnostics.md)을 보세요).
 
    ```tsx
    <MultiCol cols={2} h={80} fill="sequential" gap={6}>…</MultiCol>
@@ -91,15 +91,15 @@ A4 한 페이지에 제목 하나와 네 문단이 24px 간격의 같은 너비 
 | `fill` | `'balance' \| 'sequential'` | `h` 없으면 `'balance'`, 있으면 `'sequential'` | 단 높이를 맞추거나, 한 단을 채운 뒤 다음 단으로 넘어갑니다. |
 | `w`, `h`, `minH`, `maxH`, `flex` | `number` | – | 다른 `Col`과 같은 상자 크기. [크기와 간격](./09-sizes-and-spacing.md)을 보세요. |
 | `p`, `px`, `py`, `pt`, `pr`, `pb`, `pl` | `number` | `0` | 안쪽 여백. [크기와 간격](./09-sizes-and-spacing.md)을 보세요. |
-| `bg`, `border`, `borderTop`…, `radius`, `overflow` | | – | 꾸밈. [배경·테두리·반경](./10-background-border-radius.md)을 보세요. |
+| `bg`, `border`, `borderTop`…, `radius`, `overflow` | | – | 장식. [배경·테두리·반경](./10-background-border-radius.md)을 보세요. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
 
 `MultiCol`이나 `Flow`의 자식에 주는 속성:
 
 | 속성 | 타입 | 기본값 | 하는 일 |
 | --- | --- | --- | --- |
-| `span` | `1 \| 'all'` | `1` | `'all'`은 띠를 끝내고 자식을 전체 폭으로 놓습니다. |
-| `breakPolicy` | `'keepTogether' \| 'split' \| 'avoidBreakAfter'` | `'keepTogether'` (`Section`, `Table`: `'split'`) | 블록을 단 경계에서 잘라도 되는지. [페이지 나눔](./05-page-break.md)을 보세요. |
+| `span` | `1 \| 'all'` | `1` | `'all'`은 띠를 끝내고 자식을 전체 너비으로 놓습니다. |
+| `breakPolicy` | `'keepTogether' \| 'split' \| 'avoidBreakAfter'` | `'keepTogether'` (`Section`, `Table`: `'split'`) | 블록을 단 경계에서 잘라도 되는지. [페이지 나누기](./05-page-break.md)을 보세요. |
 
 `Flow`의 단 관련 속성(`cols`, `colGap`, `colDivider`, `fill`)은 뜻이 같고, `fill`의 기본값은 `'sequential'`입니다. 나머지 `Flow` 속성은 [Flow](./03-flow.md) 문서에 있습니다.
 
@@ -121,6 +121,6 @@ A4 한 페이지에 제목 하나와 네 문단이 24px 간격의 같은 너비 
 ## 관련 문서
 
 - [Flow](./03-flow.md): 다단 페이지의 여백·머리글·바닥글.
-- [페이지 나눔](./05-page-break.md): 블록을 단 사이에서 잘라도 되는지 정하는 `breakPolicy`.
+- [페이지 나누기](./05-page-break.md): 블록을 단 사이에서 잘라도 되는지 정하는 `breakPolicy`.
 - [Grid](./11-grid.md): 흐르지 않는 셀에 쓰는 같은 트랙 문법.
 - [Col과 Row](./08-col-and-row.md): `MultiCol`이 모든 컨테이너와 공유하는 상자 속성.

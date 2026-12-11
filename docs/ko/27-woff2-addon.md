@@ -88,7 +88,7 @@ Node에서 실행하면 제목과 본문 한 줄이 Pretendard인 A4 한 페이�
 
 ## 자주 하는 실수
 
-- **".woff2 needs the on-demand unpacker: add `import 'behavon-jspdfex/woff2'`"가 납니다.** import가 없거나, 렌더링이 시작된 뒤에 실행되는 파일에 있습니다. 렌더링하는 진입 파일 맨 위에 더하세요.
+- **".woff2 needs the on-demand unpacker: add `import 'behavon-jspdfex/woff2'`"가 납니다.** import가 없거나, 렌더링이 시작된 뒤에 실행되는 파일에 있습니다. 렌더링하는 진입 파일 맨 위에 더하세요. Node에서는 패키지가 설치돼 있으면 코어가 애드온을 스스로 불러오기도 하지만, 번들한 브라우저 빌드에서는 그러지 못하므로 import를 늘 적으세요.
 - **브라우저에서 "no Brotli decoder in this runtime"이 납니다.** 애드온은 import됐지만 디코더가 없습니다. 렌더링 전에 `installWoff2({ decodeBrotli })`를 호출하세요.
 - **메인 페이지에서는 되는데 Web Worker 안에서 실패합니다.** Worker가 애드온을 import하지 않았습니다. Worker 스크립트에서 import하고 디코더를 설치하세요.
 - **".woff2 unpack failed: TrueType Collections (ttcf) are not supported"가 납니다.** 파일에 폰트가 여러 개 들어 있습니다. 폰트 하나만 담은 `.woff2`나 `.ttf`를 쓰세요.
@@ -97,8 +97,8 @@ Node에서 실행하면 제목과 본문 한 줄이 Pretendard인 A4 한 페이�
 ## 직접 해보기
 
 - 예제 파일: [examples/guide/27-woff2-addon.tsx](../../examples/guide/27-woff2-addon.tsx)
-- 플레이그라운드: `npm run playground`를 실행하고 예제 목록에서 **27 · woff2 add-on**을 고릅니다. **Language**를 바꿔 영문판과 한국어판을 비교할 수 있습니다. 브라우저에서는 2번처럼 Brotli 디코더를 설치한 뒤에만 페이지가 그려집니다.
-- 렌더링된 PDF: `npm run examples:render`를 실행한 뒤 `examples/output/ko/guide-27-woff2-addon.pdf`(또는 `en/`)를 엽니다.
+- 플레이그라운드: `npm run playground`를 실행하고 예제 목록에서 **27 · woff2 add-on**을 고릅니다. **Language**를 바꿔 영문판과 한국어판을 비교할 수 있습니다. 브라우저에서는 2번처럼 Brotli 디코더를 설치한 뒤에만 페이지가 그려집니다. 플레이그라운드는 디코더를 설치하지 않으므로 이 예제는 언패커 오류를 보여 줍니다. 결과는 아래 렌더링된 PDF로 보세요.
+- 렌더링된 PDF: `npm run examples:render`를 실행한 뒤 `examples/output/ko/guide-27-woff2-addon.pdf`(또는 `en/`)를 엽니다. 이 렌더는 글꼴 설정을 한글 프리셋으로 바꾸므로(`examples/render-all.ts`) 레이아웃만 보여 주고 `.woff2` 파일은 쓰지 않습니다.
 
 ## 관련 문서
 

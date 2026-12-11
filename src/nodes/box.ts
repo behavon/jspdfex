@@ -401,6 +401,7 @@ export function boxBreakParts(node: PdfNode<BoxProps>, ctx: PdfRenderContext): B
     padTop: data.pad.top,
     padBottom: data.pad.bottom,
     cloneChrome: node.props.boxBreak === 'clone',
+    itemNodes: data.children,
   };
 }
 

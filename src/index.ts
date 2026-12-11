@@ -16,7 +16,7 @@ export type {
   ImageProps, SvgProps, SvgMode, ImageSource, CustomProps,
   DocumentProps, PageProps, PaperFormat, FlowProps, FlowMargin, PageStampInfo, PageBreakProps, TableOfContentsProps,
   TextFieldProps, CheckBoxProps, SelectFieldProps, FormFieldBaseProps,
-  TableProps, TableColumnSpec, TableSliceGeometry, TrackWidth,
+  TableProps, TableColumnSpec, TableSliceGeometry, TrackWidth, TableGroupLabel, TableFooterValue,
   SparklineProps, ProgressBarProps, ProgressSegment, MultiColProps,
 } from './nodes/index.js';
 
@@ -30,7 +30,7 @@ export type { PdfTheme, PdfThemeFont, PdfThemeSpacing, PdfThemeOverrides } from 
 export { applyFilters, pageMatches } from './core/filter.js';
 export type { FilterConfig, PageRangeSpec, HideMode } from './core/filter.js';
 export { DiagnosticsCollector, LayoutOverflowError } from './core/diagnostics.js';
-export type { LayoutDiagnostic, LayoutDiagnosticCode } from './core/diagnostics.js';
+export type { LayoutDiagnostic, LayoutDiagnosticCode, LayoutDiagnosticSeverity } from './core/diagnostics.js';
 export { FLAG_PRESETS, normalizeFlags, activeFlagStyles } from './core/flags.js';
 export type { FlagLayerStyle, FlagSet } from './core/flags.js';
 

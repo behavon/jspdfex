@@ -10,7 +10,7 @@
 
 ## 무엇인가요
 
-behavon-jspdfex는 노드로 페이지를 만들지만, 가끔은 없는 모양이 필요합니다. 게이지, 도장, 특별한 눈금자 같은 것입니다. `Custom`이 그 탈출구입니다. 높이, 선택적 너비, 그리고 `paint`라는 함수를 받습니다. 레이아웃은 다른 박스와 똑같이 이 노드에 사각형을 주고, 그릴 때 함수를 세 인자로 호출합니다. `doc`은 바탕의 jsPDF 문서, `rect`는 px 단위 상자, `ctx`는 단위·폰트·색을 위한 도우미 모음입니다.
+behavon-jspdfex는 노드로 페이지를 만들지만, 가끔은 없는 모양이 필요합니다. 게이지, 도장, 특별한 눈금자 같은 것입니다. `Custom`이 그 탈출구입니다. 높이, 선택적 너비, 그리고 `paint`라는 함수를 받습니다. 레이아웃은 다른 상자와 똑같이 이 노드에 사각형을 주고, 그릴 때 함수를 세 인자로 호출합니다. `doc`은 바탕의 jsPDF 문서, `rect`는 px 단위 상자, `ctx`는 단위·폰트·색을 위한 도우미 모음입니다.
 
 jsPDF는 문서 단위(보통 포인트)로 재지만 `rect`는 px(behavon-jspdfex의 가상 픽셀, [크기와 간격](./09-sizes-and-spacing.md) 참고)입니다. jsPDF에 넘기는 모든 숫자는 먼저 `ctx.tx()`를 거쳐야 합니다. `paint` 안에서 `doc`에 설정한 색·선 두께 등은 끝난 뒤 되돌려지므로, 그린 것이 페이지의 나머지에 영향을 주지 않습니다.
 
@@ -47,14 +47,14 @@ A4 한 페이지의 콘텐츠 너비에 걸쳐 눈금자가 생깁니다. 위 �
 
 1. **높이와 paint 함수를 줍니다.** `h`는 필수입니다. 레이아웃은 정확히 그 높이를 확보하고, 그린 내용은 절대 측정하지 않습니다. `paint(doc, rect, ctx)`는 노드가 나타나는 페이지마다 한 번 실행됩니다. `rect`에는 페이지 왼쪽 위 모서리 기준 px 단위의 `x`, `y`, `w`, `h`가 있습니다.
 
-2. **모든 길이를 `ctx.tx()`로 바꿉니다.** `ctx.tx(px)`는 px 값을 문서 단위로 바꿉니다. x, y, 너비, 높이, 반지름, 선 두께 모두 같습니다. `ctx.ty(px)`는 세로 값에 같은 일을 합니다. px로 계산하고 jsPDF 호출 자리에서 바꾸는 것이 보통의 방식입니다.
+2. **모든 길이를 `ctx.tx()`로 바꿉니다.** `ctx.tx(px)`는 px 값을 문서 단위로 바꿉니다. x, y, 너비, 높이, 반경, 선 두께 모두 같습니다. `ctx.ty(px)`는 이름만 다른 같은 함수로, 세로 값을 읽기 쉽게 쓰려고 둔 것입니다. 둘 다 어떤 길이에도 씁니다. px로 계산하고 jsPDF 호출 자리에서 바꾸는 것이 보통의 방식입니다.
 
    ```tsx
    const r = ctx.tx(rect.h / 2);
    doc.roundedRect(ctx.tx(rect.x), ctx.tx(rect.y), ctx.tx(rect.w * 0.7), ctx.tx(rect.h), r, r, 'F');
    ```
 
-3. **다른 박스처럼 크기를 정합니다.** `w`가 없으면 노드는 남은 너비를 차지하므로 `rect.w`는 부모의 콘텐츠 너비입니다. `Row` 안에서는 `w`나 `flex`를 줍니다. 함수는 최종 너비를 `rect.w`에서 읽으므로 하나의 paint 함수가 둘 다에 쓰입니다.
+3. **다른 상자처럼 크기를 정합니다.** `w`가 없으면 노드는 남은 너비를 차지하므로 `rect.w`는 부모의 콘텐츠 너비입니다. `Row` 안에서는 `w`나 `flex`를 줍니다. 함수는 최종 너비를 `rect.w`에서 읽으므로 하나의 paint 함수가 둘 다에 쓰입니다.
 
    ```tsx
    <Row gap={12} align="center">
@@ -74,7 +74,7 @@ A4 한 페이지의 콘텐츠 너비에 걸쳐 눈금자가 생깁니다. 위 �
    doc.text('42 ms', ctx.tx(rect.x + (rect.w - w) / 2), ctx.tx(rect.y + rect.h / 2 + (20 * asc) / 2), { baseline: 'alphabetic' });
    ```
 
-5. **테마 색과 선 단축 문법을 씁니다.** `ctx.tokens`에는 테마 색이 이름별로 들어 있어서 `ctx.tokens.primary`는 다른 모든 노드가 쓰는 것과 같은 파란색입니다. `ctx.drawLine(x1, y1, x2, y2, '1 dashed #2E5DCC')`는 px 좌표에서 `border`와 같은 문자열 형태로 선을 긋고, `border` 등의 토큰도 됩니다.
+5. **테마 색과 선 단축 문법을 씁니다.** `ctx.tokens`에는 테마 색이 이름별로 들어 있어서 `ctx.tokens.primary`는 다른 모든 노드가 쓰는 것과 같은 파란색입니다. `ctx.drawLine(x1, y1, x2, y2, '1 dashed #2E5DCC')`는 px 좌표에서 `border` 속성과 같은 문자열 형태로 선을 긋습니다. `border` 같은 색 토큰도 됩니다.
 
    ```tsx
    ctx.drawLine(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, `1 dashed ${ctx.tokens.primary}`);
@@ -89,8 +89,8 @@ A4 한 페이지의 콘텐츠 너비에 걸쳐 눈금자가 생깁니다. 위 �
 | --- | --- | --- | --- |
 | `paint` | `(doc, rect, ctx) => void` | 필수 | 그리기 함수. `doc`은 jsPDF 문서, `rect`는 px 단위 상자, `ctx`는 아래 도우미. |
 | `h` | `number` | 필수 | px 단위 높이. |
-| `w` | `number` | 남은 너비 | px 단위 너비. |
-| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 박스의 `flex`와 같습니다. |
+| `w` | `number` | 가용 너비 | px 단위 너비. |
+| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 상자의 `flex`와 같습니다. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
 
 `paint`가 가장 많이 쓰는 `ctx`의 도우미:
@@ -106,7 +106,6 @@ A4 한 페이지의 콘텐츠 너비에 걸쳐 눈금자가 생깁니다. 위 �
 | `ctx.drawLine(x1, y1, x2, y2, 단축 문자열)` | px 좌표에서 `'1 dashed 색'` 형태로 선 긋기. |
 | `ctx.tokens`, `ctx.theme` | 이름별 테마 색과 테마 전체. |
 | `ctx.defaultFontFamily` | 문서의 폰트 패밀리. |
-| `ctx.dryRun` | `measurePdf` 안에서 `true`. 그때는 `paint`가 호출되지 않습니다. |
 
 ## 자주 하는 실수
 

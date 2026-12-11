@@ -60,7 +60,7 @@ PDF가 페이지의 `iframe`에 나타나고, 콘솔에 페이지 수와 넘침 
    expect(m.hasOverflow).toBe(false);
    ```
 
-6. **결과를 읽습니다.** `pageCount`는 `pages` 필터 뒤의 출력 페이지 수입니다. `totalPages`는 그 필터 전에 레이아웃이 만든 페이지 수입니다. `diagnostics`는 넘침 목록([넘침 진단](./31-overflow-diagnostics.md) 참고)이고 `hasOverflow`는 그것이 비어 있지 않으면 `true`입니다. `renderPdf`는 `blob`을 더합니다.
+6. **결과를 읽습니다.** `pageCount`는 `pages` 필터 뒤의 출력 페이지 수입니다. `totalPages`는 그 필터 전에 레이아웃이 만든 페이지 수입니다. `diagnostics`는 넘침과 경고 목록([넘침 진단](./31-overflow-diagnostics.md) 참고)이고 `hasOverflow`는 그 안에 `severity`가 `'error'`인 넘침이 있으면 `true`입니다. 경고(`HEADING_SEPARATED`)만 있으면 `false`입니다. `renderPdf`는 `blob`을 더합니다.
 
 7. **설정 하나를 어디서나 씁니다.** 설정 객체는 다섯 함수 모두 같은 `RenderPdfConfig`입니다: `paper`, `webFonts`, `theme`, 필터, 플래그, `onOverflow`, `security` 등. 한 번 만들어 테스트의 `measurePdf`와 운영의 `renderPdfToBytes`에 그대로 넘기세요.
 
@@ -82,8 +82,8 @@ PDF가 페이지의 `iframe`에 나타나고, 콘솔에 페이지 수와 넘침 
 | --- | --- | --- | --- |
 | `pageCount` | `number` | `MeasurePdfResult`, `RenderPdfResult` | `pages` 필터 뒤의 출력 페이지 수. |
 | `totalPages` | `number` | `MeasurePdfResult`, `RenderPdfResult` | `pages` 필터 전에 레이아웃이 만든 페이지 수. |
-| `diagnostics` | `LayoutDiagnostic[]` | `MeasurePdfResult`, `RenderPdfResult` | 넘침 진단. 모두 들어맞으면 비어 있습니다. |
-| `hasOverflow` | `boolean` | `MeasurePdfResult`, `RenderPdfResult` | `diagnostics.length > 0`. |
+| `diagnostics` | `LayoutDiagnostic[]` | `MeasurePdfResult`, `RenderPdfResult` | 넘침(`error`)과 경고(`warning`) 진단. 모두 들어맞고 경고도 없으면 비어 있습니다. |
+| `hasOverflow` | `boolean` | `MeasurePdfResult`, `RenderPdfResult` | `diagnostics.some((d) => d.severity === 'error')`. 경고는 세지 않습니다. |
 | `blob` | `Blob` | `RenderPdfResult` | `application/pdf` 형태의 PDF. |
 
 `config` 인자는 `RenderPdfConfig`이며, 그 옵션은 관련 문서에 나열된 페이지에서 설명합니다.

@@ -5,13 +5,15 @@
  */
 
 import { AcroFormCheckBox, AcroFormComboBox, AcroFormTextField, jsPDF } from 'jspdf';
-import { registerNode, type NodeImpl, type PdfRenderContext, type ResolvedFont } from '../core/compiler.js';
+import { pageRect, registerNode, type NodeImpl, type PdfRenderContext, type ResolvedFont } from '../core/compiler.js';
 import type { Rect, Size } from '../core/layout-math.js';
 import { applyTextColor, fillShape, strokeShape, withGraphicsState } from '../core/paint.js';
 import { parseBorder, parseColor } from '../core/shorthand.js';
 import { defineLeaf, walkNodes, type PdfNode } from '../core/vnode.js';
 import type { NodeMetaProps } from './box.js';
+import { splitByFont } from './text.js';
 import { normalizeRadii } from '../core/bezier-box.js';
+import { cachedUnicodeRanges } from '../fonts/font-validator.js';
 
 export interface FormFieldBaseProps extends NodeMetaProps {
   /** PDF 필드 이름 (양식 데이터 키) */
@@ -74,7 +76,9 @@ function applyCommon(field: { fieldName: string; Rect?: number[]; fontSize: numb
   const { coords } = ctx;
   writeEmptyStreamsAsDicts(ctx.doc.internal as unknown as AcroInternal);
   field.fieldName = props.name;
-  field.Rect = [coords.tx(rect.x), coords.tx(rect.y), coords.tx(rect.w), coords.tx(rect.h)];
+  // 회전 표 안이면 필드 영역을 그려진 자리(쪽 좌표)로 옮긴다. 필드 글자 자체는 돌리지 않는다 (docs 16-table)
+  const r = pageRect(ctx.docState, rect);
+  field.Rect = [coords.tx(r.x), coords.tx(r.y), coords.tx(r.w), coords.tx(r.h)];
   field.fontSize = coords.fontPt(props.fontSize ?? ctx.theme.font.body);
   field.readOnly = props.readOnly ?? false;
   field.required = props.required ?? false;
@@ -443,33 +447,7 @@ function canDeflate(doc: jsPDF): boolean {
   return typeof CompressionStream === 'function' && filters.length === 1 && filters[0] === 'FlateEncode';
 }
 
-/**
- * 글꼴이 가진 유니코드 구간 [시작, 끝]. jsPDF와 같이 첫 (3,1) 또는 (0,*) format 4 cmap을 쓰고(jspdf.es.js:23219, :23441-23455),
- * 구간 안의 코드는 모두 codeMap에 오른다(:23273-23286). 그래서 fontSupports(src/core/session.ts)와 같은 판정이 된다.
- * 유니코드 cmap이 없으면 null.
- */
-function unicodeRanges(ttf: Uint8Array): Array<[number, number]> | null {
-  const dv = new DataView(ttf.buffer, ttf.byteOffset, ttf.byteLength);
-  let cmap = -1;
-  for (let i = 0; i < dv.getUint16(4); i++) {
-    const rec = 12 + i * 16;
-    if (dv.getUint32(rec) === 0x636d6170) cmap = dv.getUint32(rec + 8); // 'cmap'
-  }
-  if (cmap < 0) return null;
-  for (let i = 0; i < dv.getUint16(cmap + 2); i++) {
-    const rec = cmap + 4 + i * 8;
-    const platform = dv.getUint16(rec);
-    const sub = cmap + dv.getUint32(rec + 4);
-    if (dv.getUint16(sub) !== 4 || !((platform === 3 && dv.getInt16(rec + 2) === 1) || platform === 0)) continue;
-    const segs = dv.getUint16(sub + 6) / 2;
-    const ranges: Array<[number, number]> = [];
-    for (let k = 0; k < segs; k++) ranges.push([dv.getUint16(sub + 16 + segs * 2 + k * 2), dv.getUint16(sub + 14 + k * 2)]);
-    return ranges;
-  }
-  return null;
-}
-/** 글꼴 바이트 → unicodeRanges 결과. 웹 폰트 관리자가 렌더 사이에 같은 바이트 객체를 다시 쓴다 */
-const rangesByFont = new WeakMap<Uint8Array, Array<[number, number]> | null>();
+
 
 /**
  * TextField·SelectField가 쓸 웹 폰트의 압축을 레이아웃 전에 시작한다(src/core/session.ts, 웹 폰트를 문서에 넣기 전).
@@ -505,11 +483,7 @@ async function deflateFieldFonts(
   const normal = (family: string) => fonts.find((f) => f.family === family && f.style === 'normal');
   const supports = (family: string, cp: number): boolean => {
     const font = normal(family);
-    let ranges = font ? rangesByFont.get(font.bytes) : null;
-    if (font && ranges === undefined) {
-      ranges = unicodeRanges(font.bytes);
-      rangesByFont.set(font.bytes, ranges);
-    }
+    const ranges = font ? cachedUnicodeRanges(font.bytes) : null;
     // src/core/session.ts fontSupports와 같다: cmap이 없는 글꼴(표준 14 폰트 등)은 Latin-1 범위만 가진다
     return ranges ? ranges.some(([a, b]) => cp >= a && cp <= b) : cp < 0x100;
   };
@@ -733,12 +707,25 @@ function bindFieldText(ctx: PdfRenderContext, field: object, font: ResolvedFont,
   if (root && !Object.prototype.hasOwnProperty.call(root, 'DR')) Object.defineProperty(root, 'DR', { value: '2 0 R', enumerable: true, configurable: false });
 }
 
-function paintPlaceholder(ctx: PdfRenderContext, rect: Rect, text: string, sizePx: number): void {
+function paintPlaceholder(ctx: PdfRenderContext, rect: Rect, text: string, sizePx: number, align: TextFieldProps['align']): void {
   withGraphicsState(ctx, () => {
-    ctx.applyFont({ family: ctx.defaultFontFamily, style: 'normal', sizePx });
     applyTextColor(ctx, parseColor('muted', ctx.tokens));
-    const y = rect.y + (rect.h - sizePx) / 2;
-    ctx.doc.text(text, ctx.coords.tx(rect.x + FIELD_PAD_X), ctx.coords.tx(y), { baseline: 'top', align: 'left' });
+    const base = { family: ctx.defaultFontFamily, style: 'normal', sizePx };
+    // 기본 패밀리에 없는 글자(라틴 테마의 한글 등)는 Text처럼 폴백 패밀리로 그린다
+    const parts = splitByFont(text, base, ctx).map((part) => {
+      ctx.applyFont(part.font);
+      return { ...part, w: ctx.measureText(part.text) };
+    });
+    const total = parts.reduce((s, p) => s + p.w, 0);
+    // 필드 값과 같은 쪽으로 맞춘다 (align)
+    let x = align === 'center' ? rect.x + (rect.w - total) / 2 : align === 'right' ? rect.x + rect.w - FIELD_PAD_X - total : rect.x + FIELD_PAD_X;
+    // 'top' 기준선은 jsPDF가 어림으로 옮기므로 글꼴 ascent로 기준선을 잡는다 (TableOfContents와 같은 방식)
+    const baseline = rect.y + (rect.h - sizePx) / 2 + sizePx * ctx.fontMetrics(base).ascent;
+    for (const part of parts) {
+      ctx.applyFont(part.font);
+      ctx.doc.text(part.text, ctx.coords.tx(x), ctx.coords.tx(baseline), { baseline: 'alphabetic', align: 'left' });
+      x += part.w;
+    }
   });
 }
 
@@ -751,7 +738,7 @@ const textFieldImpl: NodeImpl<TextFieldProps> = {
   paint(node, ctx, rect): void {
     const props = node.props;
     paintFieldBox(ctx, rect, props);
-    if (props.placeholder && !props.value) paintPlaceholder(ctx, rect, props.placeholder, props.fontSize ?? ctx.theme.font.small);
+    if (props.placeholder && !props.value) paintPlaceholder(ctx, rect, props.placeholder, props.fontSize ?? ctx.theme.font.small, props.align);
     if (ctx.dryRun) return;
     const field = new AcroFormTextField();
     applyCommon(field, ctx, rect, props);
@@ -781,6 +768,8 @@ const checkBoxImpl: NodeImpl<CheckBoxProps> = {
     if (ctx.dryRun) return;
     const field = new AcroFormCheckBox();
     applyCommon(field, ctx, rect, { ...props, h: rect.h });
+    // jsPDF는 value 기본값이 'On'이다. appearanceState만 바꾸면 꺼진 상자도 /V /On으로 기록되어 양식 데이터가 "체크됨"이 된다
+    field.value = props.checked ? 'On' : 'Off';
     field.appearanceState = props.checked ? 'On' : 'Off';
     ctx.doc.addField(field);
   },

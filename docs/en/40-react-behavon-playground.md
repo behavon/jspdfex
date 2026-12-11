@@ -1,4 +1,4 @@
-# React + behavon playground
+# Behavon + React playground
 
 > A React screen whose state lives in a behavon Model, and whose PDF is rendered by behavon-jspdfex every time that state changes, with the previous render cancelled.
 
@@ -63,13 +63,20 @@ export const Report: Model<undefined, View, ReportPort> = () => {
   const viewId = Behavon.useExport(port, 'view');
   const [title, setTitleState] = Behavon.useState('Latency report');
 
-  const render = Behavon.useFuture(async (t: string) => {
+  const render = Behavon.useFuture(async (t: string, { signal }) => {
     const { blob } = await renderPdf(buildReport(t), { webFonts: 'preset-ko' });
+    if (signal.aborted) throw new Error('superseded'); // a cancelled run creates no URL
     return URL.createObjectURL(blob);
   }, { concurrency: 'latest' });
   Behavon.useEffect(() => { render.start(title).catch(() => {}); }, [title, render]);
 
   const snap = render.snapshot();
+  // free each URL when the next result replaces it
+  const url = snap.status === 'fulfilled' ? snap.value : null;
+  Behavon.useEffect(() => {
+    if (url === null) return;
+    return () => URL.revokeObjectURL(url);
+  }, [url]);
   const view = Behavon.useMemo<View>(
     () => ({ title, url: snap.status === 'fulfilled' ? snap.value : null, pending: snap.status === 'pending' }),
     [title, snap],

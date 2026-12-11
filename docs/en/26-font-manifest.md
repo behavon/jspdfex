@@ -55,7 +55,7 @@ You get one A4 page with a bold title and a regular line, both in Pretendard, do
    }
    ```
 
-2. **Only the pairs you use are downloaded.** Before loading, behavon-jspdfex collects every (family, weight) pair that appears in the document: `bold` asks for `bold`, `semibold` for `semibold`, `weight="medium"` for `medium`, `weight={300}` for `light`, `italic` adds `italic`. A pair that is not in your list is replaced by the nearest one you do have, so `semibold` falls back to `bold`, then `medium`, then `normal`. A file that no text needs is never fetched.
+2. **Only the pairs you use are downloaded.** Before loading, behavon-jspdfex collects every (family, weight) pair that appears in the document: `bold` asks for `bold`, `semibold` for `semibold`, `weight="medium"` for `medium`, `weight={300}` for `light`, `italic` adds `italic`. A pair that is not in your list is replaced by the nearest one you do have, so `semibold` falls back to `bold`, then `medium`, then `normal`. A file that no text needs is never fetched. The pairs include text you do not write as `Text` children: table data, headers and footers, the nodes table `cell` and `footer` functions return, form values, placeholders and options, `ProgressBar` labels and `<text>` in vector SVG. They also include the nodes the `Flow` header, footer and watermark functions return. When some non-Latin characters have no glyph in the files loaded so far, the other families are fetched in order (the default family first, then the manifest order) in the same weight, until every such character has a glyph; families after that are not fetched. So a Latin default font with a Korean second family draws Korean text with the second family without any other setup.
 
 3. **Give a single file for a one-weight family.** A string or a `Uint8Array` instead of an object means "this is the `normal` file". Bold text in that family is drawn with the normal file. If that single file is a variable font, the [Variable font add-on](./28-variable-font-addon.md) generates the other weights from it.
 
@@ -63,7 +63,7 @@ You get one A4 page with a bold title and a regular line, both in Pretendard, do
    families: { Mono: '/fonts/JetBrainsMono-Regular.ttf' }
    ```
 
-4. **Use several families.** Pick one per text with `font="Name"`. Text without `font` uses the first family in the map. A character that a family does not have, Korean in a Latin-only font for example, is drawn by the default family instead, character by character. So put the family with the widest coverage first.
+4. **Use several families.** Pick one per text with `font="Name"`. Text without `font` uses the first family in the map. A character that a family does not have, Korean in a Latin-only font for example, is drawn character by character with the first family that has it: the default family first, then the other families in the order of the map. So the order only matters when several families have the same character.
 
    ```tsx
    <Text font="Inter" size={18}>Acme Cloud 월간 요약</Text>  {/* Latin from Inter, Hangul from the first family */}
@@ -97,17 +97,18 @@ You get one A4 page with a bold title and a regular line, both in Pretendard, do
 - **"unknown font format (expected TrueType or WOFF 1.0)".** The URL did not return a font. Often it is a 404 page or an HTML redirect. Open the URL in a browser tab and check what comes back.
 - **"font download failed (403)" or a CORS error in the browser.** The server did not allow your origin to read the file. Host the font on your own origin, or on a CDN that sends `Access-Control-Allow-Origin` (jsDelivr does).
 - **Bold text looks regular.** The family has no `bold` key, or you gave a single static file. Add the bold file, or give one variable font with the [Variable font add-on](./28-variable-font-addon.md).
-- **Korean disappears in a `font="Inter"` text.** Inter has no Hangul, so those characters fall back to the default family, and the default family has none either. Put a family with Hangul first in `families`.
-- **".woff2 needs the on-demand unpacker".** A file is `.woff2`. Add `import 'behavon-jspdfex/woff2'`; see the [woff2 add-on](./27-woff2-addon.md).
+- **Korean disappears in a `font="Inter"` text.** Inter has no Hangul, and no other family in `families` has it either. Add a family with Hangul to `families`; its position does not matter.
+- **".woff2 needs the on-demand unpacker".** A file is `.woff2`. Add `import 'behavon-jspdfex/woff2'`; see the [woff2 add-on](./27-woff2-addon.md). In Node the core also tries to load the add-on by itself when the package is installed, but a bundled browser build cannot, so always write the import.
 
 ## Try it
 
 - Example file: [examples/guide/26-font-manifest.tsx](../../examples/guide/26-font-manifest.tsx)
 - Playground: run `npm run playground` and choose **26 · Font manifest** in the example list. Switch **Language** to compare English and Korean.
-- Rendered PDF: run `npm run examples:render` and open `examples/output/en/guide-26-font-manifest.pdf` (or `ko/`).
+- Rendered PDF: run `npm run examples:render` and open `examples/output/en/guide-26-font-manifest.pdf` (or `ko/`). That render replaces the font settings with the Korean preset (`examples/render-all.ts`), so it shows the layout, not the manifest.
 
 ## Related
 
+- [English practice exam](./csat-english.md): bundled static TTFs, explicit Korean/English families, browser URLs and Node byte sources.
 - [Korean font preset](./25-korean-font-preset.md): what you get with no manifest at all.
 - [woff2 add-on](./27-woff2-addon.md): when your files are `.woff2`.
 - [Variable font add-on](./28-variable-font-addon.md): one file, every weight.

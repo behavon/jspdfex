@@ -55,7 +55,7 @@ A4 한 페이지에 굵은 제목과 보통 굵기 한 줄이 모두 Pretendard�
    }
    ```
 
-2. **쓰인 조합만 내려받습니다.** 로드 전에 behavon-jspdfex가 문서에 나오는 (패밀리, 웨이트) 조합을 모두 모읍니다. `bold`는 `bold`를, `semibold`는 `semibold`를, `weight="medium"`은 `medium`을, `weight={300}`은 `light`를 요구하고, `italic`은 `italic`을 덧붙입니다. 목록에 없는 조합은 가진 것 중 가장 가까운 것으로 대체되어, `semibold`는 `bold`, 그 다음 `medium`, 그 다음 `normal` 순으로 내려갑니다. 어떤 글도 필요로 하지 않는 파일은 받지 않습니다.
+2. **쓰인 조합만 내려받습니다.** 로드 전에 behavon-jspdfex가 문서에 나오는 (패밀리, 웨이트) 조합을 모두 모읍니다. `bold`는 `bold`를, `semibold`는 `semibold`를, `weight="medium"`은 `medium`을, `weight={300}`은 `light`를 요구하고, `italic`은 `italic`을 덧붙입니다. 목록에 없는 조합은 가진 것 중 가장 가까운 것으로 대체되어, `semibold`는 `bold`, 그 다음 `medium`, 그 다음 `normal` 순으로 내려갑니다. 어떤 글도 필요로 하지 않는 파일은 받지 않습니다. 조합에는 `Text` 자식으로 쓰지 않은 글자도 들어갑니다. 표 데이터·머리글·바닥글, 표 `cell`·`footer` 함수가 돌려준 노드, 폼 값·placeholder·옵션, `ProgressBar` 라벨, 벡터 SVG의 `<text>`입니다. `Flow` 머리글·바닥글·워터마크 함수가 돌려준 노드도 들어갑니다. 지금까지 받은 파일에 글리프가 없는 라틴 외 글자가 있으면, 나머지 패밀리를 순서대로(기본 패밀리 먼저, 그다음 매니페스트 순서) 같은 웨이트로 받아 그 글자가 모두 글리프를 가질 때까지 계속합니다. 그 뒤의 패밀리는 받지 않습니다. 그래서 라틴 기본 폰트에 한글 둘째 패밀리를 두면 다른 설정 없이 한글을 둘째 패밀리로 그립니다.
 
 3. **웨이트가 하나인 패밀리는 파일 하나를 줍니다.** 객체 대신 문자열이나 `Uint8Array`를 주면 "이것이 `normal` 파일"이라는 뜻입니다. 그 패밀리의 굵은 글은 normal 파일로 그려집니다. 그 파일 하나가 가변 폰트라면 [가변 폰트 애드온](./28-variable-font-addon.md)이 거기서 다른 웨이트를 만들어 냅니다.
 
@@ -63,7 +63,7 @@ A4 한 페이지에 굵은 제목과 보통 굵기 한 줄이 모두 Pretendard�
    families: { Mono: '/fonts/JetBrainsMono-Regular.ttf' }
    ```
 
-4. **여러 패밀리를 씁니다.** 글마다 `font="Name"`으로 고릅니다. `font`가 없는 글은 맵의 첫 패밀리를 씁니다. 패밀리에 없는 글자, 예컨대 라틴 전용 폰트 안의 한글은 기본 패밀리가 글자별로 대신 그립니다. 그러므로 글자 범위가 가장 넓은 패밀리를 맨 앞에 두세요.
+4. **여러 패밀리를 씁니다.** 글마다 `font="Name"`으로 고릅니다. `font`가 없는 글은 맵의 첫 패밀리를 씁니다. 패밀리에 없는 글자, 예컨대 라틴 전용 폰트 안의 한글은 그 글자가 있는 첫 패밀리가 글자별로 대신 그립니다. 기본 패밀리를 먼저 보고, 그다음 맵에 적힌 순서대로 봅니다. 그러므로 순서는 같은 글자를 가진 패밀리가 여럿일 때만 중요합니다.
 
    ```tsx
    <Text font="Inter" size={18}>Acme Cloud 월간 요약</Text>  {/* 라틴은 Inter, 한글은 첫 패밀리 */}
@@ -97,17 +97,18 @@ A4 한 페이지에 굵은 제목과 보통 굵기 한 줄이 모두 Pretendard�
 - **"unknown font format (expected TrueType or WOFF 1.0)"이 납니다.** URL이 폰트를 돌려주지 않았습니다. 404 페이지나 HTML 리다이렉트인 경우가 많습니다. 브라우저 탭에서 그 URL을 열어 무엇이 오는지 확인하세요.
 - **"font download failed (403)" 또는 브라우저의 CORS 오류가 납니다.** 서버가 현재 출처에서 파일을 읽도록 허용하지 않았습니다. 폰트를 같은 출처에 두거나 `Access-Control-Allow-Origin`을 보내는 CDN(jsDelivr가 그렇습니다)에 두세요.
 - **굵은 글이 보통 굵기로 보입니다.** 패밀리에 `bold` 키가 없거나 정적 파일 하나만 줬기 때문입니다. 굵은 파일을 더하거나, [가변 폰트 애드온](./28-variable-font-addon.md)으로 가변 폰트 하나를 주세요.
-- **`font="Inter"`인 글에서 한글이 사라집니다.** Inter에 한글이 없어 그 글자는 기본 패밀리로 넘어가는데, 기본 패밀리에도 한글이 없기 때문입니다. 한글이 있는 패밀리를 `families`의 맨 앞에 두세요.
-- **".woff2 needs the on-demand unpacker"가 납니다.** 파일이 `.woff2`입니다. `import 'behavon-jspdfex/woff2'`를 더하세요. [woff2 애드온](./27-woff2-addon.md)을 보세요.
+- **`font="Inter"`인 글에서 한글이 사라집니다.** Inter에 한글이 없고 `families`의 다른 패밀리에도 한글이 없기 때문입니다. 한글이 있는 패밀리를 `families`에 더하세요. 위치는 상관없습니다.
+- **".woff2 needs the on-demand unpacker"가 납니다.** 파일이 `.woff2`입니다. `import 'behavon-jspdfex/woff2'`를 더하세요. [woff2 애드온](./27-woff2-addon.md)을 보세요. Node에서는 패키지가 설치돼 있으면 코어가 애드온을 스스로 불러오기도 하지만, 번들한 브라우저 빌드에서는 그러지 못하므로 import를 늘 적으세요.
 
 ## 직접 해보기
 
 - 예제 파일: [examples/guide/26-font-manifest.tsx](../../examples/guide/26-font-manifest.tsx)
 - 플레이그라운드: `npm run playground`를 실행하고 예제 목록에서 **26 · Font manifest**를 고릅니다. **Language**를 바꿔 영문판과 한국어판을 비교할 수 있습니다.
-- 렌더링된 PDF: `npm run examples:render`를 실행한 뒤 `examples/output/ko/guide-26-font-manifest.pdf`(또는 `en/`)를 엽니다.
+- 렌더링된 PDF: `npm run examples:render`를 실행한 뒤 `examples/output/ko/guide-26-font-manifest.pdf`(또는 `en/`)를 엽니다. 이 렌더는 글꼴 설정을 한글 프리셋으로 바꾸므로(`examples/render-all.ts`) 레이아웃만 보여 주고 매니페스트는 쓰지 않습니다.
 
 ## 관련 문서
 
+- [공개 폰트 영어 시험지](./csat-english.md): 함께 든 정적 TTF, 한영 패밀리 지정, 브라우저 URL과 Node 바이트 소스.
 - [한글 폰트 프리셋](./25-korean-font-preset.md): 매니페스트가 전혀 없을 때 얻는 것.
 - [woff2 애드온](./27-woff2-addon.md): 파일이 `.woff2`일 때.
 - [가변 폰트 애드온](./28-variable-font-addon.md): 파일 하나로 모든 웨이트.

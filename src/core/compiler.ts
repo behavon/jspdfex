@@ -55,6 +55,8 @@ export interface BreakParts {
   padTop: number;
   padBottom: number;
   cloneChrome: boolean;
+  /** items와 같은 순서의 자식 노드 (Col·Section). 쪽 끝 조각이 제목(avoidBreakAfter)으로 끝나는지 볼 때 쓴다. */
+  itemNodes?: PdfNode[];
 }
 
 /** 분할된 조각 하나: items[from, to) */
@@ -97,8 +99,33 @@ export interface DocumentState {
   footnoteNumbers: WeakMap<PdfNode, number>;
   /** Text 노드 → 그 안의 각주 (번호, 내용 노드) */
   footnotes: Map<PdfNode, FootnoteEntry[]>;
+  /** maxLines로 잘려 표시는 안 보이는데 번호는 되돌리지 못한 <Footnote>. 번호에 빈 자리가 남으므로 세션이 이 각주를 빼고 다시 배치한다 */
+  droppedFootnotes: Set<PdfNode>;
+  /** 다시 배치할 때 번호도 표시도 주지 않을 <Footnote> (앞 배치의 droppedFootnotes) */
+  skippedFootnotes: Set<PdfNode>;
+  /** Table 노드 → 그 표가 만든 셀 노드 (문서당 한 벌. 측정마다 새로 만들면 셀 안 각주가 매번 새 번호를 받는다) */
+  tableCells: WeakMap<PdfNode, unknown>;
+  /**
+   * 표 회전이 허용된 표 → 표 폭(쪽 내용 높이). 단일 단 <Flow>(paginate.ts)가 직속 자식 `<Table rotate>`를 재기 전에 넣는다.
+   * 문서 상태라 렌더마다 새로 만든다: 같은 표 노드를 다른 문서의 Page에 다시 써도 이전 폭이 남지 않는다.
+   */
+  rotatedTableWidth: WeakMap<PdfNode, number>;
+  /** 레이아웃 중에 트리 밖에서 만들어진 노드 (Table 셀 등). 그리기 전에 그 안의 Svg를 래스터화하는 데 쓴다 */
+  detachedNodes: PdfNode[];
   /** 분할 Paint 중인 노드의 조각 */
   slices: WeakMap<PdfNode, NodeSlice>;
+  /**
+   * 지금 그리는 곳의 회전(withRotatedCcw) 변환. 안쪽이 끝에 온다. 그림은 CTM으로 돌지만 링크 주석·폼 필드 사각형은
+   * 쪽 좌표로 써야 하므로 pageRect가 이 목록으로 돌려 놓는다 (BUG-029)
+   */
+  rotations: Array<(r: Rect) => Rect>;
+}
+
+/** 지금 그리기 좌표의 사각형을 쪽 좌표(회전 전)로 옮긴다. 회전 안이 아니면 그대로다 */
+export function pageRect(state: DocumentState, r: Rect): Rect {
+  let out = r;
+  for (let i = state.rotations.length - 1; i >= 0; i--) out = (state.rotations[i] as (r: Rect) => Rect)(out);
+  return out;
 }
 
 export interface FootnoteEntry {
@@ -117,7 +144,13 @@ export function createDocumentState(): DocumentState {
     footnoteSeq: 0,
     footnoteNumbers: new WeakMap(),
     footnotes: new Map(),
+    droppedFootnotes: new Set(),
+    skippedFootnotes: new Set(),
+    tableCells: new WeakMap(),
+    rotatedTableWidth: new WeakMap(),
+    detachedNodes: [],
     slices: new WeakMap(),
+    rotations: [],
   };
 }
 
@@ -226,7 +259,7 @@ export function paintNode(node: PdfNode, ctx: PdfRenderContext, rect: Rect): voi
   // 네비게이션: 외부 URL / '#id' 링크 (대상 페이지는 Paint가 모두 끝난 뒤 세션이 확정한다)
   const link = (node.props as { link?: unknown }).link;
   if (typeof link === 'string' && link.length > 0 && !ctx.dryRun) {
-    ctx.docState.pendingLinks.push({ page: ctx.docState.currentPage, rect: { ...rect }, target: link });
+    ctx.docState.pendingLinks.push({ page: ctx.docState.currentPage, rect: pageRect(ctx.docState, { ...rect }), target: link });
   }
 }
 

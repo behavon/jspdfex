@@ -35,10 +35,11 @@ describe('"일단 모든 구현은 behavon과 관계없는 걸로 확정하고 �
   });
 });
 
-describe('"패키지명은 behavon-jspdfex이고 버전은 0.1.0으로 세팅해줘." · "그리고 나서 0.1.1로 버전업해."', () => {
-  it('name behavon-jspdfex, version 0.1.1', () => {
+describe('"패키지명은 behavon-jspdfex이고 버전은 0.1.0으로 세팅해줘." · "그리고 나서 0.1.1로 버전업해." · "0.2.0으로 버전 업데이트 확정으로 기록하고."', () => {
+  // 0.2.0: 제목 갈라짐 진단(HEADING_SEPARATED) 추가. 진단이 늘면 strictLayout·hasOverflow 결과가 바뀌므로 minor를 올린다.
+  it('name behavon-jspdfex, version 0.2.0', () => {
     expect(pkg.name).toBe('behavon-jspdfex');
-    expect(pkg.version).toBe('0.1.1');
+    expect(pkg.version).toBe('0.2.0');
   });
 });
 
@@ -84,7 +85,21 @@ describe('"behavon처럼 개인프로젝트라 유지보수 느릴수 있다는 
     expect(read('LICENSE')).toMatch(/^MIT License/);
     expect(pkg.license).toBe('MIT');
     expect(read('tests/fixtures/LICENSE-Pretendard.txt')).toContain('SIL OPEN FONT LICENSE');
-    expect(read('.github/workflows/ci.yml')).toMatch(/npm run typecheck[\s\S]*npm test[\s\S]*npm run build/);
+    expect(read('.github/workflows/ci.yml')).toMatch(/npm run typecheck[\s\S]*npm test[\s\S]*npm run test:pack/);
+  });
+
+  it('REV-003: CI가 브라우저 단위 테스트와 Worker·래스터 앱 검사를 돌린다', () => {
+    const ci = read('.github/workflows/ci.yml');
+    expect(ci).toMatch(/playwright install --with-deps chromium firefox webkit/);
+    expect(ci).toMatch(/npm run test:browser/);
+    expect(ci).toMatch(/browser-app-check\.mjs chromium[\s\S]*STEPS: workerBench,plainWorker,plainRace,guide36/);
+  });
+
+  it('회귀(BUG-021): publish 경로도 패키지 검사를 돌리고, build는 dist를 먼저 비운다', () => {
+    expect(pkg.scripts.prepublishOnly).toMatch(/npm test[\s\S]*npm run test:pack/);
+    expect(pkg.scripts['test:pack']).toMatch(/^npm run build && node scripts\/pack-check\.mjs/);
+    // 옛 dist 파일이 남아 패키지에 섞이지 않게: tsc 전에 dist를 지운다
+    expect(pkg.scripts.build).toMatch(/rmSync\('dist'[^)]*\)[\s\S]*&& tsc -p tsconfig\.build\.json/);
   });
 });
 
@@ -134,7 +149,7 @@ describe('"그리고 메뉴얼 문체가 서로 달라." — 한국어 매뉴얼
 });
 
 describe('"각 기능별로 예제를 모두 일일이 만들어야해."', () => {
-  it('docs/en/NN-*.md마다 같은 번호의 예제가 있다 (01–39: examples/guide, 40·41: React + behavon 앱)', () => {
+  it('docs/en/NN-*.md마다 같은 번호의 예제가 있다 (01–39·42: examples/guide, 40·41: Behavon + React 앱)', () => {
     const guide = readdirSync(join(REPO, 'examples/guide'));
     const missing = readdirSync(join(REPO, 'docs/en'))
       .filter((f) => /^\d\d-/.test(f))

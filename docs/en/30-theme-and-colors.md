@@ -64,7 +64,7 @@ You get one A4 page with a light gray card: a small gray label, a large navy num
    </Col>
    ```
 
-4. **Make your own theme.** `createTheme(overrides, base)` copies `base` (default `cleanTheme`) and applies your changes. `colors` are merged, so you can change one token or add a new name; `font` and `spacing` fields are replaced one by one.
+4. **Make your own theme.** `createTheme(overrides, base)` copies `base` (default `cleanTheme`) and applies your changes. `colors` are merged, so you can change one token or add a new name; `font` and `spacing` are merged field by field: each field you set replaces the base value.
 
    ```tsx
    import { createTheme, reportTheme } from 'behavon-jspdfex';

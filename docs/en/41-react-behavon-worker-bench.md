@@ -14,7 +14,7 @@
 
 behavon has a hook for exactly this shape. `createResource` describes something that is opened, used through named actions, and closed or aborted. `useResource` puts one such resource into a Model, and the Model's lifetime becomes the resource's lifetime. A Future with `concurrency: 'serial'` queues a job behind the running one, and `abort()` turns on a signal the job can check between steps.
 
-The layers are the same as in [React + behavon playground](./40-react-behavon-playground.md):
+The layers are the same as in [Behavon + React playground](./40-react-behavon-playground.md):
 
 | Layer | What it does |
 | --- | --- |
@@ -90,7 +90,7 @@ export const Bench: Model<undefined, string> = () => {
 };
 ```
 
-`Behavon.createModel(Bench, undefined)` opens the worker, and as soon as it is open the bench renders the same document fifty times in a row. `instance.dispose()` aborts the resource, which terminates the worker. The React layer is left out here; the example's `App.tsx` reads a published view exactly as in [React + behavon playground](./40-react-behavon-playground.md).
+`Behavon.createModel(Bench, undefined)` opens the worker, and as soon as it is open the bench renders the same document fifty times in a row. `instance.dispose()` aborts the resource, which terminates the worker. The React layer is left out here; the example's `App.tsx` reads a published view exactly as in [Behavon + React playground](./40-react-behavon-playground.md).
 
 ## Step by step
 
@@ -100,9 +100,9 @@ export const Bench: Model<undefined, string> = () => {
 
 3. **Own it in a Model with `useResource`.** `const [snapshot, worker] = Behavon.useResource(RenderWorker, undefined)` returns the phase (`closed`, `opening`, `open`, `closing`) and a controller with `open()`, `close()`, `abort()` and the actions. The example opens the worker in an effect and aborts it in the effect's cleanup, so disposing the Model terminates the worker.
 
-4. **Render once with a `latest` Future.** `single` starts a frame counter, calls `worker.render(...)`, wraps the bytes in a `Blob` and an object URL, and returns page count, byte size, worker time, wall time and the frame statistics. A second click while it is pending supersedes the first run.
+4. **Render once with a `latest` Future.** `single` starts a frame counter, calls `worker.render(...)`, wraps the bytes in a `Blob` and an object URL, and returns page count, byte size, worker time, wall time and the frame statistics. Starting it again while it is pending supersedes the first run; the example's buttons are disabled while a run is pending, so this only happens when your own code calls `start` again.
 
-5. **Run the bench with a `serial` Future.** `bench` loops `for (let i = 1; i <= 50 && !signal.aborted; i++)`, awaits `worker.render(...)`, pushes a sample and writes the growing array to a `samples` state so the screen can draw the bar chart while the loop runs. A second click while it is pending is queued behind the first, which is what `serial` means.
+5. **Run the bench with a `serial` Future.** `bench` loops `for (let i = 1; i <= 50 && !signal.aborted; i++)`, awaits `worker.render(...)`, pushes a sample and writes the growing array to a `samples` state so the screen can draw the bar chart while the loop runs. Starting it again while it is pending queues the new run behind the first, which is what `serial` means; as with `single`, the example's buttons are disabled while a run is pending.
 
 6. **Stop with `abort`.** The **Stop** Signal calls `bench.abort('stopped')`. The run's `signal` turns on, the loop ends after the render in flight, and the Future's snapshot becomes `rejected` with a `FutureCancellationError`. The example maps that error to the text `stopped`; the collected samples stay in state. The worker itself is not interrupted: a render that has started finishes in the worker.
 
@@ -141,11 +141,11 @@ export const Bench: Model<undefined, string> = () => {
 - Example files: [examples/react-behavon/worker-bench/model.ts](../../examples/react-behavon/worker-bench/model.ts) (Resource and Model), [App.tsx](../../examples/react-behavon/worker-bench/App.tsx) (React), [main.tsx](../../examples/react-behavon/worker-bench/main.tsx); the worker is [examples/showcases/memory-stress-and-worker-bench/worker.ts](../../examples/showcases/memory-stress-and-worker-bench/worker.ts).
 - Run: `npm run examples:react` and open `http://localhost:5174/worker-bench/`. Wait for the **Worker** badge to read `open`, press **Render in Worker**, then **50× worker bench**, and press **Stop** halfway. The bar chart and the **Main thread** line update while the bench runs.
 - Rendered PDF: this page has no registered example; `npm run examples:render` writes nothing for it. The preview iframe shows the worker's PDF.
-- Browser only, for the same reasons as [React + behavon playground](./40-react-behavon-playground.md).
+- Browser only, for the same reasons as [Behavon + React playground](./40-react-behavon-playground.md).
 
 ## Related
 
-- [React + behavon playground](./40-react-behavon-playground.md): the same three layers without a worker, and the React side in full.
+- [Behavon + React playground](./40-react-behavon-playground.md): the same three layers without a worker, and the React side in full.
 - [Web Worker](./36-web-worker.md): what can and cannot run inside the worker, and why `webFonts: 'from-page'` is swapped for the preset.
 - [Rendering API](./35-rendering-api.md): what the worker's `renderPdf` returns.
 - [Examples catalog](./examples-catalog.md): Showcase C, the stress document the bench renders by default.

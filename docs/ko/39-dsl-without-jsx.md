@@ -1,6 +1,6 @@
 # DSL without JSX (JSX 없이 쓰기)
 
-> behavon-jspdfex의 모든 컴포넌트는 보통 함수이므로, `.ts` 파일에서 `<Col gap={8}>` 대신 `Col({ gap: 8 }, 자식, 자식)`을 호출해 같은 문서를 만들 수 있습니다.
+> behavon-jspdfex의 모든 컴포넌트는 평범한 함수이므로, `.ts` 파일에서 `<Col gap={8}>` 대신 `Col({ gap: 8 }, 자식, 자식)`을 호출해 같은 문서를 만들 수 있습니다.
 
 **이 문서에서 배우는 것**
 
@@ -10,7 +10,7 @@
 
 ## 무엇인가요
 
-JSX는 TypeScript 컴파일러가 함수 호출로 바꾸는 문법입니다. `<Col gap={8}>…</Col>`은 `Col` 호출이 됩니다. behavon-jspdfex에서는 그 함수가 공개돼 있어 직접 호출할 수 있습니다. 결과는 같은 노드 트리이고 바이트까지 같은 PDF이며, `jsx`나 `jsxImportSource` 설정이 필요 없습니다. 이 쓰기 방식을 DSL이라 부릅니다. domain-specific language의 약자입니다.
+JSX는 TypeScript 컴파일러가 함수 호출로 바꾸는 문법입니다. `<Col gap={8}>…</Col>`은 `Col` 호출이 됩니다. behavon-jspdfex에서는 그 함수가 공개돼 있어 직접 호출할 수 있습니다. 결과는 같은 노드 트리이고 같은 PDF이며(어느 두 렌더나 그렇듯 렌더마다 바뀌는 `/ID`와 생성 일시만 다릅니다), `jsx`나 `jsxImportSource` 설정이 필요 없습니다. 이 쓰기 방식을 DSL이라 부릅니다. domain-specific language의 약자입니다.
 
 프로젝트에 JSX 빌드 단계가 없을 때, 서버에서 순수 데이터로 문서를 만들 때, 보통 함수 호출이 더 편할 때 DSL을 씁니다. 둘을 섞어도 됩니다. JSX 컴포넌트가 DSL 노드를 돌려줘도 되고 반대도 됩니다.
 
@@ -56,7 +56,7 @@ A4 한 페이지에 24px 굵은 제목과 그 아래 문장 하나가 있습니�
    Col({ gap: 4 }, ...items.map((label, i) => Row({ gap: 8 }, Text(`${i + 1}. ${label}`), done[i] && Text({ color: 'good' }, '완료'))));
    ```
 
-5. **`Table`에는 속성 객체 하나를 줍니다.** `columns`는 보통 배열이고, `cell`이나 `field` 함수도 평소처럼 씁니다. 속성 뒤에 `Column(...)` 노드를 자식으로 넘겨도 됩니다.
+5. **`Table`에는 속성 객체 하나를 줍니다.** `columns`는 평범한 배열이고, `cell`이나 `field` 함수도 평소처럼 씁니다. 속성 뒤에 `Column(...)` 노드를 자식으로 넘겨도 됩니다.
 
    ```ts
    Table({
@@ -71,7 +71,7 @@ A4 한 페이지에 24px 굵은 제목과 그 아래 문장 하나가 있습니�
 
 6. **리프는 속성만 넘겨 호출합니다.** `Sparkline`·`ProgressBar`·`Image`·`Svg`·`Custom`·`TextField`·`CheckBox`·`SelectField`는 자식이 없고 속성 객체 하나만 받습니다: `Sparkline({ data: trend, h: 36 })`.
 
-7. **도우미는 보통 함수로 씁니다.** 재사용할 조각은 노드를 돌려주는 함수입니다. 자식은 `PdfChild`, 결과는 `PdfNode`로 타입을 적습니다.
+7. **도우미는 평범한 함수로 씁니다.** 재사용할 조각은 노드를 돌려주는 함수입니다. 자식은 `PdfChild`, 결과는 `PdfNode`로 타입을 적습니다.
 
    ```ts
    import { type PdfChild, type PdfNode } from 'behavon-jspdfex';
@@ -85,7 +85,7 @@ A4 한 페이지에 24px 굵은 제목과 그 아래 문장 하나가 있습니�
 
 | 호출 | 형태 | 반환 | 하는 일 |
 | --- | --- | --- | --- |
-| `Container(props?, ...children)` | `Col`·`Row`·`Grid`·`Section`·`Document`·`Page`·`Flow` 등 | 노드 | 컨테이너. 첫 인자가 보통 객체면 속성이고, 아니면 첫 자식입니다. |
+| `Container(props?, ...children)` | `Col`·`Row`·`Grid`·`Section`·`Document`·`Page`·`Flow` 등 | 노드 | 컨테이너. 첫 인자가 평범한 객체(plain object)면 속성이고, 아니면 첫 자식입니다. |
 | `Text(text)` | `(text)` | 노드 | 기본 속성의 글. |
 | `Text(props, ...children)` | `(props, …)` | 노드 | 속성을 먼저 둔 글. 자식은 문자열·숫자·중첩 `Text` 노드입니다. |
 | `Text(text, props)` | `(text, props)` | 노드 | 글을 먼저, 속성을 두 번째로. |
@@ -104,7 +104,7 @@ A4 한 페이지에 24px 굵은 제목과 그 아래 문장 하나가 있습니�
 - **렌더링 중 `Cannot read properties of undefined` 오류가 납니다.** 속성 객체가 첫 인자가 아니어서 자식으로 받아들여졌기 때문입니다: `Col(Text('a'), { gap: 8 })`. 글 뒤에 속성을 받는 것은 `Text`만입니다. 속성 객체를 맨 앞으로 옮기세요.
 - **`t.bold('142')`가 타입 오류를 내거나 아무것도 보이지 않습니다.** `t.bold`는 크기와 색을 받아 함수를 돌려줍니다. 그 함수를 글로 호출하세요: `t.bold(28)('142')`.
 - **페이지에 `0`이 나타납니다.** `count`가 `0`일 때 `count && Text(...)`는 숫자 `0`이 되고, 숫자는 글로 그려집니다. `count > 0 && Text(...)`로 쓰세요.
-- **목록이 항목마다가 아니라 한 번만 그려집니다.** 배열을 실수로 다른 배열 안에 겹쳐 넣었거나 `.map`을 빠뜨렸기 때문입니다. 배열은 어느 깊이에서도 펼쳐지므로, 각 항목이 노드를 돌려주는지 확인하세요.
+- **목록이 항목마다가 아니라 한 번만 그려집니다.** `.map`이 없거나, 콜백이 목록 전체에 노드 하나를 돌려줍니다. 배열은 어느 깊이에서도 펼쳐지므로 겹친 배열은 원인이 아닙니다. `.map`이 항목마다 노드 하나를 돌려주는지 확인하세요.
 
 ## 직접 해보기
 

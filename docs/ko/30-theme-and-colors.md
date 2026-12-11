@@ -5,7 +5,7 @@
 **이 문서에서 배우는 것**
 
 - 문서 전체를 `cleanTheme`·`reportTheme`·`compactTheme` 프리셋 사이에서 바꾸는 법
-- 색 토큰(`primary`·`good`·`caution`·`danger`·`muted`·`text`와 세 가지 더)과 `색/투명도` 표기를 쓰는 법
+- 색 토큰(`primary`·`good`·`caution`·`danger`·`muted`·`text`와 세 가지 더)과 `색/불투명도` 표기를 쓰는 법
 - `createTheme`으로 자기 테마를 만들고, 테마가 어떤 기본값을 바꾸는지 아는 법
 
 ## 무엇인가요
@@ -56,7 +56,7 @@ A4 한 페이지에 연한 회색 카드가 있고, 그 안에 작은 회색 라
 
    `compactTheme`의 색은 `cleanTheme`과 같습니다.
 
-3. **`색/투명도`로 투명도를 더합니다.** 토큰이나 16진수 색 뒤에 빗금과 0~100 백분율을 적습니다. `primary/10`은 primary 색을 10% 불투명도로, `#2E5DCC/80`은 80%로 칠합니다. 글자색과 어울리는 연한 배경을 만드는 보통의 방법입니다.
+3. **`색/불투명도`로 반투명하게 합니다.** 토큰이나 16진수 색 뒤에 빗금과 0~100 백분율을 적습니다. `primary/10`은 primary 색을 10% 불투명도로, `#2E5DCC/80`은 80%로 칠합니다. 글자색과 어울리는 연한 배경을 만드는 보통의 방법입니다.
 
    ```tsx
    <Col px={8} py={3} bg="good/12" radius={6}>
@@ -64,7 +64,7 @@ A4 한 페이지에 연한 회색 카드가 있고, 그 안에 작은 회색 라
    </Col>
    ```
 
-4. **자기 테마를 만듭니다.** `createTheme(overrides, base)`는 `base`(기본 `cleanTheme`)를 복사한 뒤 바꿀 값을 적용합니다. `colors`는 병합되므로 토큰 하나만 바꾸거나 새 이름을 더할 수 있고, `font`·`spacing`의 항목은 하나씩 덮어씁니다.
+4. **자기 테마를 만듭니다.** `createTheme(overrides, base)`는 `base`(기본 `cleanTheme`)를 복사한 뒤 바꿀 값을 적용합니다. `colors`는 병합되므로 토큰 하나만 바꾸거나 새 이름을 더할 수 있고, `font`·`spacing`은 항목별로 병합되어, 지정한 항목만 기본값을 덮어씁니다.
 
    ```tsx
    import { createTheme, reportTheme } from 'behavon-jspdfex';
@@ -107,9 +107,9 @@ A4 한 페이지에 연한 회색 카드가 있고, 그 안에 작은 회색 라
 
 ## 자주 하는 실수
 
-- **테마를 바꿔도 아무것도 달라지지 않습니다.** 모든 `Text`에 `size`와 `color`를 주고 모든 박스에 16진수 색을 썼기 때문입니다. 기본값으로 충분한 곳의 `size`·`color`를 빼고, 16진수를 토큰으로 바꾸세요.
+- **테마를 바꿔도 아무것도 달라지지 않습니다.** 모든 `Text`에 `size`와 `color`를 주고 모든 상자에 16진수 색을 썼기 때문입니다. 기본값으로 충분한 곳의 `size`·`color`를 빼고, 16진수를 토큰으로 바꾸세요.
 - **`unknown color "accent"` 오류가 납니다.** 지금 쓰는 테마에 없는 토큰을 문서가 쓰기 때문입니다. `createTheme`으로 더하고 그 테마를 같은 렌더링 호출에 넘기세요. 플레이그라운드에서는 Theme 선택이 테마를 대체하므로 내장 토큰 아홉 개만 있습니다.
-- **`invalid color alpha` 오류가 납니다.** 투명도를 `primary/0.5`처럼 소수로 썼기 때문입니다. 0~100 백분율로 쓰세요: `primary/50`.
+- **`invalid color alpha` 오류가 납니다.** 불투명도를 `primary/0.5`처럼 소수로 썼기 때문입니다. 0~100 백분율로 쓰세요: `primary/50`.
 - **`font.family`를 정한 뒤 한글이 다른 폰트로 바뀝니다.** 그 패밀리가 불러와지지 않았기 때문입니다. `webFonts`로 불러오거나, `font.family`를 빼서 한글 프리셋이 기본으로 남게 하세요.
 - **`compactTheme`을 써도 간격과 모서리가 좁아지지 않습니다.** `spacing`은 어느 노드도 적용하지 않습니다. `gap={compactTheme.spacing.gap}`처럼 직접 읽거나 `gap`을 직접 정하세요.
 
@@ -122,7 +122,7 @@ A4 한 페이지에 연한 회색 카드가 있고, 그 안에 작은 회색 라
 ## 관련 문서
 
 - [Text](./13-text.md): 기본값이 테마에서 오는 `size`·`color`·`lineHeight` 속성.
-- [배경·테두리·반경](./10-background-border-radius.md): `bg`와 `border`가 토큰과 `색/투명도`를 받는 자리.
+- [배경·테두리·반경](./10-background-border-radius.md): `bg`와 `border`가 토큰과 `색/불투명도`를 받는 자리.
 - [폰트 매니페스트](./26-font-manifest.md): `font.family`에 적은 패밀리를 불러오는 법.
 - [렌더링 API](./35-rendering-api.md): `theme`이 든 설정을 받는 렌더링 호출.
 - [Table](./16-table.md): `font.small`을 따르는 머리글·셀 크기.

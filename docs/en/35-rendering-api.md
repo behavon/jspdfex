@@ -60,7 +60,7 @@ The PDF appears in an `iframe` on the page, and the console prints the page coun
    expect(m.hasOverflow).toBe(false);
    ```
 
-6. **Read the result.** `pageCount` is the number of pages in the output, after the `pages` filter. `totalPages` is the number of pages the layout produced before that filter. `diagnostics` is the list of overflows (see [Overflow diagnostics](./31-overflow-diagnostics.md)) and `hasOverflow` is `true` when it is not empty. `renderPdf` adds `blob`.
+6. **Read the result.** `pageCount` is the number of pages in the output, after the `pages` filter. `totalPages` is the number of pages the layout produced before that filter. `diagnostics` is the list of overflows and warnings (see [Overflow diagnostics](./31-overflow-diagnostics.md)) and `hasOverflow` is `true` when it holds an overflow with `severity: 'error'`. With warnings (`HEADING_SEPARATED`) only, it is `false`. `renderPdf` adds `blob`.
 
 7. **Use one config everywhere.** The config object is the same `RenderPdfConfig` for all five functions: `paper`, `webFonts`, `theme`, filters, flags, `onOverflow`, `security`, and so on. Build it once and pass it to `measurePdf` in tests and to `renderPdfToBytes` in production.
 
@@ -82,8 +82,8 @@ Fields of the result objects:
 | --- | --- | --- | --- |
 | `pageCount` | `number` | `MeasurePdfResult`, `RenderPdfResult` | Pages in the output, after the `pages` filter. |
 | `totalPages` | `number` | `MeasurePdfResult`, `RenderPdfResult` | Pages the layout produced, before the `pages` filter. |
-| `diagnostics` | `LayoutDiagnostic[]` | `MeasurePdfResult`, `RenderPdfResult` | Overflow diagnostics. Empty when everything fits. |
-| `hasOverflow` | `boolean` | `MeasurePdfResult`, `RenderPdfResult` | `diagnostics.length > 0`. |
+| `diagnostics` | `LayoutDiagnostic[]` | `MeasurePdfResult`, `RenderPdfResult` | Overflow (`error`) and warning (`warning`) diagnostics. Empty when everything fits and there is no warning. |
+| `hasOverflow` | `boolean` | `MeasurePdfResult`, `RenderPdfResult` | `diagnostics.some((d) => d.severity === 'error')`. Warnings are not counted. |
 | `blob` | `Blob` | `RenderPdfResult` | The PDF as `application/pdf`. |
 
 The `config` argument is a `RenderPdfConfig`; its options are documented on the pages listed under Related.

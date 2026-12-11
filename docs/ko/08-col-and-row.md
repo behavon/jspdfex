@@ -40,7 +40,7 @@ const Card = () => (
 await downloadPdf(<Card />, 'col-row.pdf');
 ```
 
-페이지 본문 너비만큼 넓은 테두리 카드가 생깁니다. 안에는 같은 줄의 왼쪽에 제목, 오른쪽에 날짜가 놓이고, 문장 하나가 이어지고, 색 막대 두 개가 너비를 1:3으로 나눕니다.
+페이지 콘텐츠 너비만큼 넓은 테두리 카드가 생깁니다. 안에는 같은 줄의 왼쪽에 제목, 오른쪽에 날짜가 놓이고, 문장 하나가 이어지고, 색 막대 두 개가 너비를 1:3으로 나눕니다.
 
 ## 하나씩 살펴보기
 
@@ -106,8 +106,8 @@ await downloadPdf(<Card />, 'col-row.pdf');
 | `reverse` | `boolean` | `false` | 주축을 뒤집습니다. |
 | `divider` | `string` | 없음 | 각 gap 가운데에 그리는 테두리 문자열. |
 | `p`, `px`, `py`, `pt`, `pr`, `pb`, `pl` | `number` | `0` | 안쪽 여백. [크기와 간격](./09-sizes-and-spacing.md)을 보세요. |
-| `bg`, `border`, `borderTop`…, `radius`, `overflow` | | – | 꾸밈. [배경·테두리·반경](./10-background-border-radius.md)을 보세요. |
-| `breakPolicy`, `boxBreak`, `span`, `bookmark`, `link` | | – | 페이지 나눔, 다단, 북마크, 링크. [페이지 나눔](./05-page-break.md), [다단](./07-multi-column.md), [Section과 북마크](./04-section-and-bookmarks.md)를 보세요. |
+| `bg`, `border`, `borderTop`…, `radius`, `overflow` | | – | 장식. [배경·테두리·반경](./10-background-border-radius.md)을 보세요. |
+| `breakPolicy`, `boxBreak`, `span`, `bookmark`, `link` | | – | 페이지 나눔, 다단, 북마크, 링크. [페이지 나누기](./05-page-break.md), [다단](./07-multi-column.md), [Section과 북마크](./04-section-and-bookmarks.md)를 보세요. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
 
 ## 자주 하는 실수
@@ -128,6 +128,6 @@ await downloadPdf(<Card />, 'col-row.pdf');
 ## 관련 문서
 
 - [크기와 간격](./09-sizes-and-spacing.md): px의 뜻과 `w`·`h`·안쪽 여백이 정해지는 방식.
-- [배경·테두리·반경](./10-background-border-radius.md): 모든 상자가 공유하는 꾸밈 속성.
+- [배경·테두리·반경](./10-background-border-radius.md): 모든 상자가 공유하는 장식 속성.
 - [Grid](./11-grid.md): 행을 가로질러 열이 맞아야 할 때.
 - [ZBox와 Anchor](./12-zbox-and-anchor.md): 자식을 쌓는 대신 겹쳐야 할 때.

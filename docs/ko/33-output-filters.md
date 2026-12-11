@@ -85,18 +85,18 @@ await downloadPdf(<Report />, 'summary-customer.pdf', { excludeTags: ['internal'
 | `includeTags` | `string[]` | – | 태그가 있는 노드는 태그 중 하나가 목록에 있을 때만 남깁니다. 태그 없는 노드는 남습니다. |
 | `excludeTags` | `string[]` | – | 목록의 태그 중 하나를 가진 노드를 뺍니다. |
 | `excludeTypes` | `string[]` | – | `'image'` 같은 목록의 타입을 가진 노드를 뺍니다. |
-| `hideMode` | `'collapse' \| 'placeholder'` | `'collapse'` | 위 네 옵션으로 빠진 노드가 사라지는 방식. |
+| `hideMode` | `'collapse' \| 'placeholder'` | `'collapse'` | `includeTags`·`excludeTags`·`excludeTypes`·`filterNode`로 빠진 노드가 사라지는 방식. |
 | `filterNode` | `(node) => boolean \| 'collapse' \| 'placeholder'` | – | 노드별 사용자 결정. `false`는 `hideMode`를 쓰고, 모드를 돌려주면 그것이 우선합니다. |
 
 ## 자주 하는 실수
 
 - **렌더링이 `<Document> needs at least one <Page> or <Flow>`를 던집니다.** 필터가 모든 페이지를 제거했습니다. 예를 들어 `includeTags` 목록이 `Page`의 태그와 맞지 않을 때입니다. 페이지에는 태그를 붙이지 않거나 그 태그를 목록에 넣으세요.
 - **렌더링이나 `measurePdf`가 `the document produced no page`를 던집니다.** 레이아웃 결과 페이지가 하나도 없습니다. 내용이 없는 `Flow`, `PageBreak`만 든 `Flow`, 필터가 자식을 모두 뺀 `Flow`일 때입니다. 필터를 거친 뒤에도 `Flow`의 자식이 하나 이상 남게 하세요.
-- **`pages: [2]`가 출력 2페이지가 아니라 내가 쓴 둘째 `Page`를 출력합니다.** 출력 2페이지를 출력합니다. 앞의 `Flow`가 여러 페이지를 만들었을 수 있습니다. 뷰어에 보이는 대로 페이지를 세세요.
+- **`pages: [2]`가 내가 쓴 둘째 `Page`와 다른 페이지를 출력합니다.** `pages`는 출력 페이지를 셉니다. 앞의 `Flow`가 여러 페이지를 만들었을 수 있습니다. 뷰어에 보이는 대로 페이지를 세세요.
 - **두 페이지만 출력했는데 머리글이 여전히 `2 / 10`입니다.** 의도된 동작입니다. `pages`는 레이아웃 뒤에 실행되고 전체 문서의 번호가 유지됩니다.
 - **placeholder가 표 안에 빈 구멍을 남깁니다.** 그것이 `placeholder`의 동작입니다. 표 행처럼 닫혀야 하는 내용에는 `collapse`를 쓰세요.
 - **`includeTags`만 설정했는데 태그 있는 노드가 사라집니다.** `includeTags`는 목록에 없는 태그 있는 노드를 모두 뺍니다. 태그를 목록에 넣거나 노드에서 태그를 빼세요.
-- **한국어 바닥글을 뺐는데 한글 폰트가 여전히 로드됩니다.** 바닥글이 placeholder일 때만 그렇습니다. placeholder 노드는 측정되므로 폰트가 로드됩니다. collapse된 노드는 폰트를 로드하지 않습니다.
+- **한국어 바닥글을 뺐는데 한글 폰트가 여전히 로드됩니다.** 바닥글을 placeholder로 숨겼을 때만 그렇습니다. placeholder 노드는 측정되므로 폰트가 로드됩니다. collapse된 노드는 폰트를 로드하지 않습니다.
 
 ## 직접 해보기
 

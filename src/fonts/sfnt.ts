@@ -208,6 +208,7 @@ export function assembleSfnt(flavor: number, tables: Map<string, Uint8Array>): U
     let data = tables.get(tag) as Uint8Array;
     if (tag === 'head') {
       headOffset = offset;
+      if (data.length < 12) fail('head table is too short');
       data = data.slice();
       new DataView(data.buffer).setUint32(8, 0); // checkSumAdjustment는 전체 합산 뒤 쓴다
     }
@@ -290,6 +291,7 @@ export type ParsedGlyph = SimpleGlyph | CompositeGlyph | EmptyGlyph;
 /** glyf/loca에서 글리프 하나를 파싱한다. */
 export function parseGlyph(glyf: Uint8Array, loca: Uint8Array, longLoca: boolean, gid: number): ParsedGlyph {
   const ldv = new DataView(loca.buffer, loca.byteOffset, loca.byteLength);
+  if ((gid + 2) * (longLoca ? 4 : 2) > loca.byteLength) fail(`loca has no entry for glyph ${gid}`);
   const a = longLoca ? ldv.getUint32(gid * 4) : ldv.getUint16(gid * 2) * 2;
   const b = longLoca ? ldv.getUint32(gid * 4 + 4) : ldv.getUint16(gid * 2 + 2) * 2;
   if (b <= a) return { kind: 'empty' };

@@ -53,7 +53,7 @@ await downloadPdf(<Report />, 'bookmarks.pdf');
 
 3. **트리를 만들려면 Section을 중첩합니다.** `Section` 안의 `Section`은 패널에서 자식 항목이 됩니다. 깊이 제한은 없습니다. 같은 층에서 이어지는 Section들은 형제로 남습니다.
 
-4. **`id`로 링크 대상을 만들고 `link="#id"`로 이동합니다.** `id`는 문서 안에서 유일한 아무 문자열이고, 그 노드가 놓인 페이지가 대상이 됩니다. `Text`의 `link`는 글자를 클릭할 수 있게 합니다. 독자가 알아볼 수 있게 `color="primary"`와 `underline`을 함께 쓰세요.
+4. **`id`로 링크 대상을 만들고 `link="#id"`로 이동합니다.** `id`는 문서 안에서 유일한 아무 문자열이고, 그 노드가 놓인 페이지가 대상이 됩니다. `Text`의 `link`는 그 글 상자 전체를 클릭할 수 있게 합니다(링크 영역 하나). 독자가 알아볼 수 있게 `color="primary"`와 `underline`을 함께 쓰세요.
 
    ```tsx
    <Text size={13} color="primary" underline link="#data">2. 데이터로 이동</Text>
@@ -67,7 +67,7 @@ await downloadPdf(<Report />, 'bookmarks.pdf');
    </Col>
    ```
 
-6. **긴 Section은 흐르게 둡니다.** `Section`은 기본으로 페이지 끝에서 자식 사이가 잘리므로, 긴 장은 빈 공간 없이 다음 페이지로 이어집니다. 북마크는 첫 조각의 페이지를 가리킵니다. Section을 한 페이지에 두거나 장식된 Section이 잘리는 방식을 정하려면 [페이지 나눔](./05-page-break.md)을 보세요.
+6. **긴 Section은 흐르게 둡니다.** `Section`은 기본으로 페이지 끝에서 자식 사이가 잘리므로, 긴 장은 빈 공간 없이 다음 페이지로 이어집니다. 북마크는 첫 조각의 페이지를 가리킵니다. Section을 한 페이지에 두거나 장식된 Section이 잘리는 방식을 정하려면 [페이지 나누기](./05-page-break.md)을 보세요.
 
 ## 속성
 
@@ -78,22 +78,22 @@ await downloadPdf(<Report />, 'bookmarks.pdf');
 | `bookmark` | `string` | – | 뷰어 북마크 패널과 `TableOfContents`의 항목. 중첩은 트리를 따릅니다. |
 | `id` | `string` | – | `link="#id"`가 쓰는 이름. 같은 `id`가 여럿이면 첫 노드가 대상입니다. |
 | `link` | `string` | – | `"#id"`는 문서 안 이동, `"https://…"`는 URL 열기. 상자 전체가 클릭 영역입니다. |
-| `breakPolicy` | `'keepTogether' \| 'split' \| 'avoidBreakAfter'` | `'split'` | 페이지 끝에서 잘릴 수 있는지. `Col`의 기본값은 `'keepTogether'`입니다. [페이지 나눔](./05-page-break.md)을 보세요. |
-| `boxBreak` | `'slice' \| 'clone'` | `'slice'` | 잘릴 때 `bg`·`border`·`radius`를 마감하는 방식. [페이지 나눔](./05-page-break.md)을 보세요. |
+| `breakPolicy` | `'keepTogether' \| 'split' \| 'avoidBreakAfter'` | `'split'` | 페이지 끝에서 잘릴 수 있는지. `Col`의 기본값은 `'keepTogether'`입니다. [페이지 나누기](./05-page-break.md)을 보세요. |
+| `boxBreak` | `'slice' \| 'clone'` | `'slice'` | 잘릴 때 `bg`·`border`·`radius`를 마감하는 방식. [페이지 나누기](./05-page-break.md)을 보세요. |
 | `gap` | `number` | `0` | 자식 사이의 세로 간격. |
 | `p`, `px`, `py`, `pt`, `pr`, `pb`, `pl` | `number` | `0` | px(behavon-jspdfex의 가상 픽셀. [크기와 간격](./09-sizes-and-spacing.md)을 보세요) 단위 안쪽 여백. |
 | `w`, `h`, `minH`, `maxH`, `flex` | `number` | – | 크기. `Col`과 같습니다. [Col과 Row](./08-col-and-row.md)를 보세요. |
 | `justify`, `align`, `wrap`, `reverse`, `divider`, `rowGap` | | | 쌓기 옵션. `Col`과 같습니다. [Col과 Row](./08-col-and-row.md)를 보세요. |
 | `bg`, `border`, `borderTop`…, `radius`, `overflow` | | | 장식. `Col`과 같습니다. [배경·테두리·반경](./10-background-border-radius.md)을 보세요. |
 | `span` | `1 \| 'all'` | `1` | 다단 Flow 안의 전체 너비 블록. [다단](./07-multi-column.md)을 보세요. |
-| `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
+| `label`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
 
 ## 자주 하는 실수
 
 - **북마크 패널이 비어 있습니다.** `bookmark`를 가진 노드가 없거나, 뷰어가 패널을 기본으로 숨깁니다. `Section`에 `bookmark`를 주고 뷰어 사이드바에서 패널을 여세요.
 - **"1.1"이 "1."과 같은 층에 보입니다.** 두 Section이 중첩이 아니라 형제입니다. "1.1" `Section`을 "1." `Section` 안에 넣으세요.
 - **링크를 눌러도 아무 일이 없습니다.** `#`이 빠졌거나, 그 `id`를 가진 노드가 없거나, 대상 페이지가 페이지 필터로 빠졌습니다. `link="#data"`가 `id="data"`와 정확히 같은지 확인하세요.
-- **한 단어가 아니라 문단 전체가 클릭됩니다.** `Text`의 `link`는 그 글의 모든 단어를 덮습니다. 단어를 `link`를 가진 중첩 `Text`로 감싸세요. [리치 텍스트](./14-rich-text.md)를 보세요.
+- **한 단어가 아니라 문단 전체가 클릭됩니다.** `Text`의 `link`는 그 글 상자 전체를 덮습니다. 단어를 `link`를 가진 중첩 `Text`로 감싸세요. [리치 텍스트](./14-rich-text.md)를 보세요.
 - **북마크를 단 카드가 둘로 잘리고 북마크가 앞 조각을 가리킵니다.** 그것이 기본 동작입니다. Section은 자식 사이에서 잘립니다. 카드를 통째로 옮기려면 `breakPolicy="keepTogether"`를 주세요.
 - **두 Section의 `id`가 같아 링크가 다른 곳으로 갑니다.** 그 `id`를 가진 첫 노드가 대상입니다. id를 유일하게 하세요.
 
@@ -106,7 +106,7 @@ await downloadPdf(<Report />, 'bookmarks.pdf');
 ## 관련 문서
 
 - [목차](./06-table-of-contents.md): 같은 북마크를 페이지 번호와 함께 인쇄한 목록.
-- [페이지 나눔](./05-page-break.md): Section이 잘리는 방식을 정하는 `breakPolicy`와 `boxBreak`.
-- [Flow](./03-flow.md): Section이 사는 흐름과 머리글용 `sectionTitle`.
+- [페이지 나누기](./05-page-break.md): Section이 잘리는 방식을 정하는 `breakPolicy`와 `boxBreak`.
+- [Flow](./03-flow.md): Section이 놓이는 흐름과 머리글용 `sectionTitle`.
 - [리치 텍스트](./14-rich-text.md): 문단 안 한 단어에 거는 링크.
 - [Col과 Row](./08-col-and-row.md): Section이 `Col`과 공유하는 상자 속성.

@@ -63,7 +63,7 @@ A4 한 페이지에 같은 너비의 카드 세 장이 12px 간격으로 나란�
 
 4. **셀 사이를 띄웁니다.** `gap`은 열 사이와 행 사이의 거리입니다. `colGap`과 `rowGap`은 각각 한 방향만 덮어씁니다. `colGap={24} rowGap={6}`은 열은 넓게, 행은 좁게 띄웁니다.
 
-5. **구분선을 그립니다.** `colDivider`는 모든 열 간격의 중앙에 첫 행 위부터 마지막 행 아래까지 세로선을 그립니다. `rowDivider`는 모든 행 간격의 중앙에 가로선을 그립니다. 둘 다 너비·스타일·색을 적은 테두리 문자열을 받습니다. 예: `"1 dashed border"` ([배경·테두리·반경](./10-background-border-radius.md)을 보세요). 선이 내용에 닿지 않도록 `gap`을 줍니다.
+5. **구분선을 그립니다.** `colDivider`는 모든 열 간격의 중앙에 첫 행 위부터 마지막 행 아래까지 세로선을 그립니다. `rowDivider`는 모든 행 간격의 중앙에 가로선을 그립니다. 둘 다 두께·스타일·색을 적은 테두리 문자열을 받습니다. 예: `"1 dashed border"` ([배경·테두리·반경](./10-background-border-radius.md)을 보세요). 선이 내용에 닿지 않도록 `gap`을 줍니다.
 
    ```tsx
    <Grid cols="repeat(4, 1fr)" gap={16} colDivider="1 dashed border" rowDivider="1 solid border">

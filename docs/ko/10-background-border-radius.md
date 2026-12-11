@@ -4,7 +4,7 @@
 
 **이 문서에서 배우는 것**
 
-- 상자를 색, `색/투명도` 색조, 그라디언트로 채우는 법
+- 상자를 색, `색/불투명도` 색조, 그라디언트로 채우는 법
 - 두께·스타일·색을 문자열 하나로 적어 네 변 또는 한 변에 테두리를 그리는 법
 - 모서리를 값 하나나 모서리별로 둥글게 하고, 자식을 그 둥근 모양으로 잘라내는 법
 
@@ -52,7 +52,7 @@ await downloadPdf(<Card />, 'decoration.pdf');
    <Row bg="surface" p={8}><Text>밝은 색</Text></Row>
    ```
 
-2. **`색/투명도`로 반투명하게 합니다.** `/`와 0~100 숫자를 붙입니다. `bg="primary/10"`은 primary 색의 연한 색조로, 글자를 가리지 않고 카드에 색을 넣는 흔한 방법입니다.
+2. **`색/불투명도`로 반투명하게 합니다.** `/`와 0~100 숫자를 붙입니다. `bg="primary/10"`은 primary 색의 연한 색조로, 글자를 가리지 않고 카드에 색을 넣는 흔한 방법입니다.
 
 3. **그라디언트를 씁니다.** `bg`는 `linear-gradient(...)`와 `radial-gradient(...)` 문자열도 받습니다. 선형 그라디언트는 각도(`135deg`)나 방향(`to right`, `to bottom right`)으로 시작하며, 없으면 위에서 아래로 진행합니다. 그 뒤에 색을 둘 이상 적고, 각 색에 선택적으로 `%` 위치를 붙입니다. 원형 그라디언트는 가운데에서 바깥으로 퍼집니다.
 
@@ -62,7 +62,7 @@ await downloadPdf(<Card />, 'decoration.pdf');
    <Row bg="radial-gradient(#FFFFFF, primary/40)" />
    ```
 
-   불투명도 하나가 그라디언트 전체에 적용됩니다. `/투명도`가 있는 첫 색이 그 값을 정합니다.
+   색마다 `/불투명도`를 따로 줄 수 있습니다. `linear-gradient(to right, primary/100, primary/0)`은 오른쪽으로 갈수록 투명해집니다.
 
 4. **테두리를 그립니다.** `border`는 문자열 하나입니다. px 단위 두께, 스타일(`solid`, `dashed`, `dotted`. 기본 `solid`), 색(기본 어두운 회색) 순서입니다. 선은 상자 가장자리 안쪽에 그려집니다. `"0"`은 테두리 없음입니다.
 
@@ -103,7 +103,7 @@ await downloadPdf(<Card />, 'decoration.pdf');
 
 | 속성 | 타입 | 기본값 | 하는 일 |
 | --- | --- | --- | --- |
-| `bg` | `string` | 없음 | 배경. 16진수나 토큰에 선택적 `/투명도`, 또는 `linear-gradient(...)` / `radial-gradient(...)` 문자열. |
+| `bg` | `string` | 없음 | 배경. 16진수나 토큰에 선택적 `/불투명도`, 또는 `linear-gradient(...)` / `radial-gradient(...)` 문자열. |
 | `border` | `string` | 없음 | 네 변의 `"두께 스타일 색"`. 스타일은 `solid`(기본), `dashed`, `dotted`. `"0"`은 없음. |
 | `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | `string` | `border` | 한 변의 같은 문자열. 그 변에서 `border`를 덮어씁니다. |
 | `radius` | `number \| [number, number] \| [number, number, number, number]` | `0` | px 단위 모서리 반경. 모든 모서리, 대각선 쌍, 또는 `[tl, tr, br, bl]`. 상자 크기에 맞게 줄어듭니다. |
@@ -119,7 +119,7 @@ await downloadPdf(<Card />, 'decoration.pdf');
 - **"invalid color alpha" 오류가 납니다.** `/` 뒤는 `primary/15`처럼 0~100 숫자여야 하기 때문입니다. `/0.15` 같은 소수는 받지 않습니다.
 - **테두리가 생각보다 얇아 보이거나 잘립니다.** 테두리는 상자 가장자리 안쪽에 그려지고, `overflow="hidden"`인 부모가 잘라낼 수 있기 때문입니다. 부모에 안쪽 여백을 주거나 테두리를 부모로 옮기세요.
 - **자식의 색 머리 부분이 둥근 모서리 밖으로 튀어나옵니다.** 부모에 `radius`는 있지만 `overflow="hidden"`이 없기 때문입니다. 부모에 추가하세요.
-- **그라디언트 방향이 다릅니다.** 각도가 없으면 위에서 아래로 진행하기 때문입니다. `to right`나 `90deg`(왼쪽에서 오른쪽) 같은 각도를 더하세요.
+- **그라디언트 방향이 다릅니다.** 각도가 없으면 위에서 아래로 진행하기 때문입니다. `to right` 같은 방향이나 `90deg` 같은 각도를 더하세요(둘 다 왼쪽에서 오른쪽).
 
 ## 직접 해보기
 
@@ -132,4 +132,4 @@ await downloadPdf(<Card />, 'decoration.pdf');
 - [테마와 색](./30-theme-and-colors.md): `bg`와 `border`에 쓸 수 있는 색 토큰.
 - [Col과 Row](./08-col-and-row.md): 이 속성들이 꾸미는 상자와, 같은 테두리 문자열을 쓰는 `divider`.
 - [크기와 간격](./09-sizes-and-spacing.md): 너비와 반경의 px 단위.
-- [페이지 나눔](./05-page-break.md): 상자가 페이지 사이에서 나뉠 때 `boxBreak`가 `bg`·`border`·`radius`를 마감하는 방식.
+- [페이지 나누기](./05-page-break.md): 상자가 페이지 사이에서 나뉠 때 `boxBreak`가 `bg`·`border`·`radius`를 마감하는 방식.

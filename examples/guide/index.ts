@@ -40,6 +40,7 @@ import g34 from './34-output-options-and-security';
 import g35 from './35-rendering-api';
 import g38 from './38-json-templates';
 import g39 from './39-dsl-without-jsx';
+import g42 from './42-chartjs';
 import type { FeatureExample } from '../features/types';
 
-export const guideExamples: FeatureExample[] = [g01, g02, g03, g04, g05, g06, g07, g08, g09, g10, g11, g12, g13, g14, g15, g16, g17, g18, g19, g20, g21, g22, g23, g24, g25, g26, g27, g28, g29, g30, g31, g32, g33, g34, g35, g38, g39];
+export const guideExamples: FeatureExample[] = [g01, g02, g03, g04, g05, g06, g07, g08, g09, g10, g11, g12, g13, g14, g15, g16, g17, g18, g19, g20, g21, g22, g23, g24, g25, g26, g27, g28, g29, g30, g31, g32, g33, g34, g35, g38, g39, g42];

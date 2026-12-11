@@ -31,7 +31,7 @@ export function App({ model, subscribe, read }: AppProps) {
   return (
     <>
       <aside>
-        <h1>behavon-jspdfex · React + behavon playground</h1>
+        <h1>behavon-jspdfex · Behavon + React playground</h1>
         <div className="row">
           <label>
             Example

@@ -2,7 +2,7 @@
  * 오버플로우 진단 · measurePdf Dry-Run · strictLayout · onOverflow · flags 오버레이 · jsx-dev-runtime 소스 위치
  */
 import { describe, expect, it, vi } from 'vitest';
-import { Col, Row, Text, Document, Page, measurePdf, renderPdf, renderPdfToBytes, LayoutOverflowError } from 'behavon-jspdfex';
+import { Col, Row, Text, Document, Page, Flow, Table, measurePdf, renderPdf, renderPdfToBytes, LayoutOverflowError } from 'behavon-jspdfex';
 import { latin1, RAW } from './helpers';
 
 const tall = () => Document({}, Page({ p: 0 }, Col({ label: 'hero', h: 100 }, Col({ h: 300 }))));
@@ -67,6 +67,7 @@ describe('measurePdf', () => {
     const tree = Document({}, Page({ p: 0 }, Col({ h: 30 }, Text({ size: 20, w: 200 }, 'a fairly long sentence that must wrap into several lines'))));
     const m = await measurePdf(tree, { onOverflow: () => {} });
     const r = await renderPdf(tree, { onOverflow: () => {} });
+    expect(r.diagnostics[0]?.measuredSize).toBeGreaterThan(30);
     expect(m.diagnostics[0]?.measuredSize).toBe(r.diagnostics[0]?.measuredSize);
   });
 });
@@ -83,7 +84,7 @@ describe('flags', () => {
   it("flags=['section'] 또는 true면 테두리와 'Hero · 300×100' 배지를 그린다", async () => {
     const on = latin1(await renderPdfToBytes(flagged(), { ...RAW, flags: ['section'] }));
     expect(on).toMatch(/0\.15 0\.39 0\.92 RG/);
-    expect(on).toMatch(/\(Hero \xb7 300\xd7100\) Tj|\(Hero . 300.100\) Tj|Hero/);
+    expect(on).toMatch(/\(Hero . 300.100\) Tj/);
     const all = latin1(await renderPdfToBytes(flagged(), { ...RAW, flags: true }));
     expect(all).toMatch(/0\.15 0\.39 0\.92 RG/);
   });
@@ -100,5 +101,51 @@ describe('flags', () => {
       await renderPdfToBytes(Document({}, Page({ p: 0 }, Col({ flag: 'mine', w: 100, h: 50 }))), { ...RAW, flags: ['mine'], flagStyles: { mine: { bg: '#00FF00' } } }),
     );
     expect(out).toMatch(/0\.?0* 1\.?0* 0\.?0* rg/);
+  });
+});
+
+describe('Flow 안 진단의 page는 그 노드가 놓인 쪽이다 (REV-001)', () => {
+  // A4 세로, margin 40: 쪽 내용 높이는 약 1617px. 900px 블록 둘은 한 쪽에 못 들어가 둘째가 2쪽으로 간다
+  it('둘째 쪽에 놓인 블록의 넘침은 page 2로 보고된다', async () => {
+    const m = await measurePdf(
+      <Document><Flow margin={40} gap={0}>
+        <Col h={900} /><Col h={900} />
+        <Col h={50} id="late"><Col h={100} /></Col>
+      </Flow></Document>,
+    );
+    expect(m.totalPages).toBe(2);
+    const d = m.diagnostics.filter((x) => x.code === 'BOX_VERTICAL_OVERFLOW');
+    expect(d).toHaveLength(1);
+    expect(d[0]!.page).toBe(2);
+    expect(d[0]!.message).toContain('Col#late height 100px exceeds 50px by +50px on page 2');
+  });
+
+  it('나뉜 Col: 조각에 든 자식의 넘침은 그 조각의 쪽으로 보고된다', async () => {
+    const m = await measurePdf(
+      <Document><Flow margin={40} gap={0}>
+        <Col breakPolicy="split" gap={0}>
+          <Col h={900} /><Col h={50} id="first"><Col h={60} /></Col><Col h={900} />
+          <Col h={50} id="late"><Col h={100} /></Col>
+        </Col>
+      </Flow></Document>,
+    );
+    expect(m.totalPages).toBe(2);
+    const page = (id: string) => m.diagnostics.find((x) => x.nodePath.endsWith(`Col#${id}`))!.page;
+    expect(page('first')).toBe(1);
+    expect(page('late')).toBe(2);
+  });
+
+  it('나뉜 Table: 마지막 행 셀의 넘침은 마지막 쪽으로 보고된다', async () => {
+    const data = Array.from({ length: 120 }, (_, i) => ({ i }));
+    const m = await measurePdf(
+      <Document><Flow margin={40}>
+        <Table data={data} columns={[{ header: 'n', cell: (r: { i: number }) => (r.i === 119 ? <Col h={10} id="lastcell"><Col h={30} /></Col> : <Text>{String(r.i)}</Text>) }]} />
+      </Flow></Document>,
+    );
+    expect(m.totalPages).toBeGreaterThan(1);
+    const d = m.diagnostics.filter((x) => x.code === 'BOX_VERTICAL_OVERFLOW');
+    expect(d).toHaveLength(1);
+    expect(d[0]!.page).toBe(m.totalPages);
+    expect(d[0]!.message).toContain(`on page ${m.totalPages}`);
   });
 });

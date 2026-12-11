@@ -70,9 +70,10 @@ export function activeFlagStyles(node: PdfNode, flags: FlagSet, styles: Readonly
       out.push({ flag, style });
     }
   }
-  // 전역 'overflow' 모드: 선언과 무관
+  // 전역 'overflow' 모드: 선언과 무관. flag를 달지 않은 모든 노드에 걸리므로 진단이 있는 노드에만 그린다
+  // (flagStyles.overflow가 프리셋을 통째로 바꿔 onlyOnOverflow가 빠져도 모든 노드에 상자가 생기지 않게)
   if (isOn('overflow') && !declared.includes('overflow')) {
-    out.push({ flag: 'overflow', style: styles.overflow ?? (FLAG_PRESETS.overflow as FlagLayerStyle) });
+    out.push({ flag: 'overflow', style: { ...(styles.overflow ?? (FLAG_PRESETS.overflow as FlagLayerStyle)), onlyOnOverflow: true } });
   }
   return out;
 }

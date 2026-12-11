@@ -2,7 +2,7 @@
  * Node.js SSR — DOM(document/window) 없이 renderPdf · measurePdf · 애드온이 동작한다 (8절 결정 1 Worker/Node 검증의 Node 쪽).
  * worker_threads에서 dist를 실행하는 스모크는 빌드 뒤 scripts로 별도 확인한다.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderPdfToBytes, measurePdf, disposeFontCache, type RenderPdfConfig } from 'behavon-jspdfex';
 import 'behavon-jspdfex/woff2';
@@ -11,9 +11,9 @@ import { buildExecutiveReport, makeReportData } from '../examples/showcases/saas
 import { buildStressReport, runHeapBench } from '../examples/showcases/memory-stress-and-worker-bench/index';
 import { latin1 } from './helpers';
 
-const LOCAL_TTF = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-Regular.ttf';
-const LOCAL_BOLD = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-SemiBold.ttf';
-const hasLocal = existsSync(LOCAL_TTF) && existsSync(LOCAL_BOLD);
+/** 한글 글리프가 든 저장소 안 TTF (examples/assets/fonts, OFL). 저장소 밖 경로를 읽으면 다른 PC·CI에서 이 테스트들이 건너뛰어진다 */
+const KO_TTF = new URL('../examples/assets/fonts/nanum-myeongjo/NanumMyeongjo-Regular.ttf', import.meta.url);
+const KO_BOLD = new URL('../examples/assets/fonts/nanum-myeongjo/NanumMyeongjo-Bold.ttf', import.meta.url);
 const fx = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 
 describe('Node SSR (DOM 없음)', () => {
@@ -31,9 +31,9 @@ describe('Node SSR (DOM 없음)', () => {
     disposeFontCache();
   });
 
-  it.skipIf(!hasLocal)('Showcase A 전체를 로컬 TTF로 렌더: 북마크 6개 · 워터마크 · 15열 표 분할', async () => {
+  it('Showcase A 전체를 저장소 안 TTF로 렌더: 북마크 6개 · 워터마크 · 15열 표 분할', async () => {
     const cfg: RenderPdfConfig = {
-      webFonts: { families: { Pretendard: { normal: new Uint8Array(readFileSync(LOCAL_TTF)), bold: new Uint8Array(readFileSync(LOCAL_BOLD)), semibold: new Uint8Array(readFileSync(LOCAL_BOLD)) } } },
+      webFonts: { families: { NanumMyeongjo: { normal: new Uint8Array(readFileSync(KO_TTF)), bold: new Uint8Array(readFileSync(KO_BOLD)), semibold: new Uint8Array(readFileSync(KO_BOLD)) } } },
       paper: { unit: 'pt', format: 'a4', compress: false },
     };
     const bytes = await renderPdfToBytes(buildExecutiveReport(makeReportData()), cfg);
@@ -44,8 +44,8 @@ describe('Node SSR (DOM 없음)', () => {
     disposeFontCache();
   });
 
-  it.skipIf(!hasLocal)('Showcase C 10페이지 리포트 5회 연속 생성 — 모두 같은 페이지 수, Heap 샘플 기록', async () => {
-    const cfg: RenderPdfConfig = { webFonts: { families: { Pretendard: { normal: new Uint8Array(readFileSync(LOCAL_TTF)), bold: new Uint8Array(readFileSync(LOCAL_BOLD)) } } } };
+  it('Showcase C 10페이지 리포트 5회 연속 생성 — 모두 같은 페이지 수, Heap 샘플 기록', async () => {
+    const cfg: RenderPdfConfig = { webFonts: { families: { NanumMyeongjo: { normal: new Uint8Array(readFileSync(KO_TTF)), bold: new Uint8Array(readFileSync(KO_BOLD)) } } } };
     const { samples, summary } = await runHeapBench({ iterations: 5, build: (i) => buildStressReport(i + 1), config: cfg, yieldBetween: false });
     expect(samples.length).toBe(5);
     expect(new Set(samples.map((s) => s.pages)).size).toBe(1);

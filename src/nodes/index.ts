@@ -13,7 +13,7 @@ export type { DocumentProps, PageProps, PaperFormat, FlowProps, FlowMargin, Page
 export { TextField, CheckBox, SelectField } from './form.js';
 export type { TextFieldProps, CheckBoxProps, SelectFieldProps, FormFieldBaseProps } from './form.js';
 export { Table, Column, isColumnNode } from './table.js';
-export type { TableProps, TableColumnSpec, TableSliceGeometry, TrackWidth } from './table.js';
+export type { TableProps, TableColumnSpec, TableSliceGeometry, TrackWidth, TableGroupLabel, TableFooterValue } from './table.js';
 export { Sparkline, ProgressBar } from './micro-chart.js';
 export type { SparklineProps, ProgressBarProps, ProgressSegment } from './micro-chart.js';
 export { MultiCol } from './multicol.js';

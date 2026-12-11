@@ -54,7 +54,7 @@ A4 한 페이지에 설명 글 한 줄이 있고, 그 아래에 너비 240px, �
    </Row>
    ```
 
-4. **모양과 트랙 색을 바꿉니다.** `radius`는 px 단위 모서리 반지름이고, 기본값은 높이의 절반이라 알약 모양이 됩니다. `bg`는 빈 트랙의 색이며 `primary/10` 같은 `색/투명도` 형태도 됩니다. 조각 색에도 쓸 수 있습니다.
+4. **모양과 트랙 색을 바꿉니다.** `radius`는 px 단위 모서리 반경이고, 기본값은 높이의 절반이라 알약 모양이 됩니다. `bg`는 빈 트랙의 색이며 `primary/10` 같은 `색/불투명도` 형태도 됩니다. 조각 색에도 쓸 수 있습니다.
 
    ```tsx
    <ProgressBar h={20} radius={3} bg="primary/10" total={100} segments={[{ value: 40, color: 'primary' }, { value: 25, color: 'primary/50' }]} />
@@ -85,12 +85,12 @@ A4 한 페이지에 설명 글 한 줄이 있고, 그 아래에 너비 240px, �
 | --- | --- | --- | --- |
 | `segments` | `{ value: number; color: string; label?: string }[]` | 필수 | 막대의 부분들. 왼쪽부터 오른쪽으로 그립니다. 값이 0 이하면 건너뜁니다. |
 | `h` | `number` | `12` | px 단위 높이. |
-| `w` | `number` | 남은 너비 | px 단위 너비. 없으면 부모가 주는 너비만큼 늘어납니다. |
-| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 박스의 `flex`와 같습니다. |
+| `w` | `number` | 가용 너비 | px 단위 너비. 없으면 부모가 주는 너비만큼 늘어납니다. |
+| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 상자의 `flex`와 같습니다. |
 | `total` | `number` | 값의 합 | 막대 전체를 채우는 값. 합이 이보다 작으면 트랙 오른쪽이 비어 있습니다. |
-| `radius` | `number` | `h / 2` | px 단위 모서리 반지름. |
-| `bg` | `string` | `'surface'` | 빈 트랙의 색. 16진수 색이나 색 토큰에 `/투명도`를 붙일 수 있습니다. |
-| `showLabels` | `boolean` | `false` | 들어갈 자리가 있으면 각 조각 안에 `label`을 찍습니다. |
+| `radius` | `number` | `h / 2` | px 단위 모서리 반경. |
+| `bg` | `string` | `'surface'` | 빈 트랙의 색. 16진수 색이나 색 토큰에 `/불투명도`를 붙일 수 있습니다. |
+| `showLabels` | `boolean` | `false` | 들어갈 자리가 있으면 각 조각 안에 `label`을 찍습니다. 기본 폰트에 없는 글자는 `webFonts`의 다른 패밀리로 그립니다. |
 | `labelSize` | `number` | `min(10, h × 0.6)` | px 단위 라벨 글자 크기. |
 | `labelColor` | `string` | `'inverse'` | 라벨 글자색. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
@@ -114,4 +114,4 @@ A4 한 페이지에 설명 글 한 줄이 있고, 그 아래에 너비 240px, �
 - [Sparkline](./17-sparkline.md): 시간에 따른 추세를 보여 주는 또 하나의 내장 마이크로 차트.
 - [Table](./16-table.md): `cell` 렌더러로 각 행에 노드를 넣는 법.
 - [Col과 Row](./08-col-and-row.md): `w`·`flex`·`gap`이 막대의 공간을 정하는 방식.
-- [테마와 색](./30-theme-and-colors.md): 색 토큰(`primary`, `good`, `surface`, `inverse`)과 `색/투명도` 형태.
+- [테마와 색](./30-theme-and-colors.md): 색 토큰(`primary`, `good`, `surface`, `inverse`)과 `색/불투명도` 형태.

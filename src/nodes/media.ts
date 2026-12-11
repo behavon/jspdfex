@@ -79,8 +79,18 @@ function resolveImageSize(props: ImageProps, ctx: PdfRenderContext, c: LayoutCon
   return { w, h: w / aspect };
 }
 
+/** src가 문자열·Uint8Array가 아니면 이유를 적어 거부한다 (JSON 왕복을 거친 Uint8Array는 {"0":…} 객체가 된다) */
+function checkImageSource(src: unknown): void {
+  if (typeof src === 'string' || src instanceof Uint8Array) return;
+  throw new Error(
+    'behavon-jspdfex: <Image src> must be a URL or data URL string or a Uint8Array' +
+      (src !== null && typeof src === 'object' ? ' (a Uint8Array that went through JSON.stringify/parse becomes a plain object: store a data URL instead)' : ''),
+  );
+}
+
 const imageImpl: NodeImpl<ImageProps> = {
   measure(node, ctx, c): Size {
+    checkImageSource(node.props.src);
     const size = resolveImageSize(node.props, ctx, c);
     ctx.layoutCache.set(node, { size, data: undefined });
     return size;

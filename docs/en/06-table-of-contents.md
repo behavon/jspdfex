@@ -1,4 +1,4 @@
-# TableOfContents
+# Table of contents
 
 > `TableOfContents` lists every bookmark in the document with its final page number, a dotted leader, and a click-to-jump link.
 
@@ -10,7 +10,7 @@
 
 ## What it is
 
-A table of contents is a list of headings with the page each one starts on. In behavon-jspdfex you do not type the numbers. You give nodes a `bookmark` (the title that also appears in the PDF viewer's outline panel; see [Section and bookmarks](./04-section-and-bookmarks.md)), and `TableOfContents` prints one row per bookmark: the title on the left, the page number on the right, and a dotted line between them. Each row is also a link, so a click in the PDF jumps to that page.
+A table of contents is a list of headings with the page each one starts on. In behavon-jspdfex you do not type the numbers. You give nodes a `bookmark` (the title that also appears in the PDF viewer's bookmark panel; see [Section and bookmarks](./04-section-and-bookmarks.md)), and `TableOfContents` prints one row per bookmark: the title on the left, the page number on the right, and a dotted line between them. Each row is also a link, so a click in the PDF jumps to that page.
 
 The numbers are always right, even when the table sits on page 1 and the content comes later. behavon-jspdfex lays out the whole document first and paints afterwards, so every page number is known before the first page is drawn.
 
@@ -64,7 +64,7 @@ You get a cover page with a heading and three rows: "1. Overview", "2. Method", 
    <TableOfContents leader="none" color="primary" pageColor="caution" />
    ```
 
-5. **Hide entries with `exclude`.** `exclude` is a list of bookmark titles to leave out. Use it when the cover page itself has a `bookmark` (so it appears in the viewer outline) but should not be a row in its own table.
+5. **Hide entries with `exclude`.** `exclude` is a list of bookmark titles to leave out. Use it when the cover page itself has a `bookmark` (so it appears in the bookmark panel) but should not be a row in its own table.
 
    ```tsx
    <Page bookmark="Cover">
@@ -91,7 +91,7 @@ You get a cover page with a heading and three rows: "1. Overview", "2. Method", 
 
 - **The table is empty.** No node has a `bookmark`. `id` and the heading text do not count; add `bookmark="…"` to each `Section`.
 - **An unwanted row such as "Cover" appears.** The cover `Page` or another node has its own `bookmark`. Add that title to `exclude`.
-- **Every page number is 1 or the numbers look wrong.** The content is on the same fixed `Page` as the table, or on more fixed `Page`s, so the bookmarks all land on those pages. Put the content in a `Flow` so it spreads across pages.
+- **Every page number is 1 or the numbers look wrong.** The content sits on the same fixed `Page` as the table, or on other fixed `Page`s, so the bookmarks all land on those pages. Put the content in a `Flow` so it spreads across pages.
 - **Rows are flat although sections are nested.** The indentation follows the node tree. Put the sub-`Section` inside the parent `Section`, not after it.
 - **A long title runs into the page number.** Titles are not shortened. Use a shorter `bookmark` text, a smaller `size`, or a wider container.
 - **A section is missing from the table.** It was removed by an output filter or `hidden`, or its title is in `exclude`. Keep the section in the output and check the `exclude` list.

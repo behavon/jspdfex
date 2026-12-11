@@ -58,7 +58,7 @@ A4 한 페이지에 작은 라벨이 있고, 그 아래에 너비 320px, 높이 
    </Row>
    ```
 
-6. **상자 모양을 바꿉니다.** `border`는 다른 박스의 테두리처럼 두께·스타일·색을 적은 문자열입니다: `"1.5 solid primary"`. `"0"`이면 테두리를 그리지 않습니다. `bg`는 상자를 채우고 `radius`는 모서리를 둥글게 합니다(기본 4). 인쇄 양식의 밑줄 모양을 내려면 테두리를 없애고 `borderBottom`이 있는 `Col`에 넣습니다.
+6. **상자 모양을 바꿉니다.** `border`는 다른 상자의 테두리처럼 두께·스타일·색을 적은 문자열입니다: `"1.5 solid primary"`. `"0"`이면 테두리를 그리지 않습니다. `bg`는 상자를 채우고 `radius`는 모서리를 둥글게 합니다(기본 4). 인쇄 양식의 밑줄 모양을 내려면 테두리를 없애고 `borderBottom`이 있는 `Col`에 넣습니다.
 
    ```tsx
    <Col borderBottom="1 solid text" justify="end">
@@ -89,16 +89,16 @@ A4 한 페이지에 작은 라벨이 있고, 그 아래에 너비 320px, 높이 
 | --- | --- | --- | --- |
 | `name` | `string` | 필수 | 필드 이름. 입력한 값이 저장되는 키입니다. 문서 안에서 하나씩 달라야 합니다. |
 | `h` | `number` | 필수 | px 단위 높이. |
-| `w` | `number` | 남은 너비 | px 단위 너비. 없으면 부모가 주는 너비만큼 늘어납니다. |
-| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 박스의 `flex`와 같습니다. |
+| `w` | `number` | 가용 너비 | px 단위 너비. 없으면 부모가 주는 너비만큼 늘어납니다. |
+| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 상자의 `flex`와 같습니다. |
 | `fontSize` | `number` | 테마 본문 크기 | 입력 글자의 px 크기. |
 | `readOnly` | `boolean` | `false` | 필드를 보여 주되 바꿀 수 없게 합니다. |
 | `required` | `boolean` | `false` | 양식 데이터에 필수 항목으로 표시합니다. 일부 뷰어는 강조해 보여 줍니다. |
 | `border` | `string` | `'1 solid border'` | behavon-jspdfex가 그리는 테두리: `'두께 스타일 색'`. `'0'`이면 그리지 않습니다. |
-| `bg` | `string` | 없음 | behavon-jspdfex가 그리는 채움 색. 16진수 색이나 색 토큰에 `/투명도`를 붙일 수 있습니다. |
+| `bg` | `string` | 없음 | behavon-jspdfex가 그리는 채움 색. 16진수 색이나 색 토큰에 `/불투명도`를 붙일 수 있습니다. |
 | `radius` | `number` | `4` | px 단위 모서리 반경. |
 | `value` | `string` | `''` | 필드가 처음부터 담고 있는 글. |
-| `placeholder` | `string` | 없음 | `value`가 비어 있을 때 그리는 회색 안내 문구. `fontSize`로 그리고, `fontSize`가 없으면 테마의 작은 글자 크기로 그립니다. |
+| `placeholder` | `string` | 없음 | `value`가 비어 있을 때 그리는 회색 안내 문구. 값과 같은 쪽으로 맞춥니다(`align`). `fontSize`로 그리고, `fontSize`가 없으면 테마의 작은 글자 크기로 그립니다. 기본 폰트에 없는 글자는 `webFonts`의 다른 패밀리로 그립니다. |
 | `multiline` | `boolean` | `false` | 글이 여러 줄로 줄바꿈되게 합니다. |
 | `maxLength` | `number` | 없음 | 최대 글자 수. |
 | `align` | `'left' \| 'center' \| 'right'` | 뷰어 기본 | 상자 안 글의 가로 위치. |
@@ -126,4 +126,4 @@ A4 한 페이지에 작은 라벨이 있고, 그 아래에 너비 320px, 높이 
 - [SelectField](./24-select-field.md): 목록에서 고르는 폼 필드.
 - [Grid](./11-grid.md): `cols="110 1fr"`로 라벨과 필드를 맞추는 법.
 - [Col과 Row](./08-col-and-row.md): `w`·`flex`·`gap`이 필드의 공간을 정하는 방식.
-- [배경·테두리·반경](./10-background-border-radius.md): `border`와 `bg`에 쓰는 테두리 문자열과 `색/투명도` 표기.
+- [배경·테두리·반경](./10-background-border-radius.md): `border`와 `bg`에 쓰는 테두리 문자열과 `색/불투명도` 표기.

@@ -6,10 +6,10 @@
  *  - 줄 상자 안 em 박스는 상하 균등 여백: 베이스라인 = (h − size)/2 + size × 0.718
  *  - A4: ratio = 595.28/1200, 페이지 높이 = 841.89/ratio = 1697.10px
  */
-import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { jsPDF } from 'jspdf';
-import { Document, Page, Flow, Col, Row, Text, Footnote, Custom, renderPdf, renderPdfToBytes } from 'behavon-jspdfex';
+import { Document, Page, Flow, Col, Row, Text, Footnote, Table, Custom, renderPdf, renderPdfToBytes } from 'behavon-jspdfex';
 import { latin1, RAW, makeProbe, makePageProbe } from './helpers';
 
 const RATIO = 595.28 / 1200;
@@ -20,8 +20,8 @@ const LINE14 = 14 * LH; // 19.32
 const baselineOf = (size: number, lh = LH) => ((size * lh - size) / 2) + size * ASCENT;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-const LOCAL_TTF = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-Regular.ttf';
-const hasLocal = existsSync(LOCAL_TTF);
+/** 한글 글리프가 든 저장소 안 TTF (examples/assets/fonts, OFL). 저장소 밖 경로를 읽으면 다른 PC·CI에서 이 테스트들이 건너뛰어진다 */
+const KO_TTF = new URL('../examples/assets/fonts/nanum-myeongjo/NanumMyeongjo-Regular.ttf', import.meta.url);
 
 interface TextCall { text: string; x: number; y: number; size: number; font: string; style: string; page: number }
 interface LineCall { x1: number; y1: number; x2: number; y2: number }
@@ -156,22 +156,74 @@ describe('(b) maxW보다 긴 단어', () => {
     expect(h[0]!.limitSize).toBe(100);
   });
 
-  it.skipIf(!hasLocal)('한글은 글자 사이 어디서나 줄을 바꾼다: 3글자 폭 Col에 7글자 → 3줄(3·3·1), 높이 57.96', async () => {
-    const bytes = new Uint8Array(readFileSync(LOCAL_TTF));
+  it('한글은 글자 사이 어디서나 줄을 바꾼다: 3글자 폭 Col에 7글자 → 3줄(3·3·1), 높이 57.96', async () => {
+    const bytes = new Uint8Array(readFileSync(KO_TTF));
     const probe = new jsPDF({ unit: 'pt', format: 'a4' });
     probe.addFileToVFS('P.ttf', latin1(bytes));
-    probe.addFont('P.ttf', 'Pretendard', 'normal');
-    probe.setFont('Pretendard', 'normal');
+    probe.addFont('P.ttf', 'NanumMyeongjo', 'normal');
+    probe.setFont('NanumMyeongjo', 'normal');
     probe.setFontSize(14 * RATIO);
     const w3 = probe.getTextWidth('가나다') / RATIO;
     const p = makeProbe();
     const { calls, factory } = capture();
     await renderPdfToBytes(
       <Document><Page p={0}><Col gap={0} w={w3 + 0.5}><Text size={14}>가나다라마바사</Text>{p.box('after')}</Col></Page></Document>,
-      { paper: factory, webFonts: { families: { Pretendard: bytes } } },
+      { paper: factory, webFonts: { families: { NanumMyeongjo: bytes } } },
     );
     expect(calls.map((c) => c.text)).toEqual(['가나다', '라마바', '사']);
     expect(p.rects.get('after')!.y).toBe(57.96);
+  });
+});
+
+describe('줄을 끊을 수 없는 자리 (BUG-007·BUG-008)', () => {
+  /** 줄별로 그려진 글자를 이어 붙인다 */
+  const linesOf = (calls: TextCall[]) => ys(calls).map((y) => calls.filter((c) => r2(c.y) === y).map((c) => c.text).join(''));
+  const render = async (w: number, body: unknown, cfg: Record<string, unknown> = {}) => {
+    const { calls, factory } = capture();
+    await renderPdfToBytes(<Document><Page p={0}><Col w={w}>{body as never}</Col></Page></Document>, { paper: factory, onOverflow: () => {}, ...cfg });
+    return linesOf(calls);
+  };
+
+  it('다른 런의 마침표는 앞 낱말과 함께 다음 줄로 간다 (마침표만 넘어가지 않는다)', async () => {
+    const w = widthPx('aaaa bbbb') + 0.5;
+    expect(widthPx('aaaa bbbb.')).toBeGreaterThan(w);
+    expect(await render(w, <Text size={14}>aaaa bbbb<Text bold>.</Text></Text>)).toEqual(['aaaa', 'bbbb.']);
+  });
+
+  it('런이 섞인 한 낱말(H₂O 꼴)은 가운데에서 갈리지 않는다', async () => {
+    const w = widthPx('aaaa H') + 0.5;
+    expect(await render(w, <Text size={14}>aaaa H<Text bold>2</Text>O</Text>)).toEqual(['aaaa', 'H2O']);
+  });
+
+  it('공백이 사이에 있으면 런 경계에서 끊을 수 있다 (붙이는 규칙이 공백을 넘지 않는다)', async () => {
+    const w = widthPx('aaaa bbbb') + 0.5;
+    expect(await render(w, <Text size={14}>aaaa bbbb <Text bold>cc</Text></Text>)).toEqual(['aaaa bbbb', 'cc']);
+  });
+
+  it('줄바꿈 금지 공백(U+00A0)에서는 갈리지 않고, 공백 폭은 그대로 차지한다', async () => {
+    const w = widthPx('aaaa 10') + 0.5;
+    expect(await render(w, <Text size={14}>{'aaaa 10\u00a0km'}</Text>)).toEqual(['aaaa', '10 km']);
+    // 보통 공백이면 같은 폭에서 갈린다
+    expect(await render(w, <Text size={14}>{'aaaa 10 km'}</Text>)).toEqual(['aaaa 10', 'km']);
+  });
+
+  it('붙은 묶음이 줄 전체면 원래대로 그 앞에서 끊는다 (무한 반복·빈 줄 없음)', async () => {
+    const w = widthPx('aaaa') + 0.5;
+    expect(await render(w, <Text size={14}>aaaa<Text bold>bbbb</Text></Text>)).toEqual(['aaaa', 'bbbb']);
+  });
+
+  it('한글 뒤 마침표·닫는 괄호는 줄 첫머리에 오지 않고, 여는 괄호는 줄 끝에 남지 않는다', async () => {
+    const bytes = new Uint8Array(readFileSync(KO_TTF));
+    const probe = new jsPDF({ unit: 'pt', format: 'a4' });
+    probe.addFileToVFS('P.ttf', latin1(bytes));
+    probe.addFont('P.ttf', 'NanumMyeongjo', 'normal');
+    probe.setFont('NanumMyeongjo', 'normal');
+    probe.setFontSize(14 * RATIO);
+    const wOf = (t: string) => probe.getTextWidth(t) / RATIO;
+    const cfg = { webFonts: { families: { NanumMyeongjo: bytes } } };
+    // '가나다라'까지 들어가는 폭: 마침표가 넘치면 '라'를 데리고 내려간다
+    expect(await render(wOf('가나다라') + 0.5, <Text size={14}>가나다라.</Text>, cfg)).toEqual(['가나다', '라.']);
+    expect(await render(wOf('가나다(') + 0.5, <Text size={14}>가나다(라마)</Text>, cfg)).toEqual(['가나다', '(라마)']);
   });
 });
 
@@ -387,6 +439,68 @@ describe('(g) Footnote 번호·마커·하단 배치', () => {
     expect(a.x).toBeCloseTo((40 + widthPx('1. ', 11)) * RATIO, 3);
   });
 
+  it('회귀(BUG-013): Table의 cell 함수 안 각주도 본문이 쪽 아래에 나오고, 번호는 재측정에도 문서 순서 그대로다', async () => {
+    const { calls, factory } = capture();
+    const cell = vi.fn((r: { v: string; note: string }) => <Text>{r.v}<Footnote>{r.note}</Footnote></Text>);
+    await renderPdfToBytes(
+      <Document><Flow margin={40}>
+        <Text>before<Footnote>F0</Footnote></Text>
+        <Table data={[{ v: 'r1', note: 'N1' }, { v: 'r2', note: 'N2' }]} columns={[{ header: 'h', cell }]} />
+        <Text>after<Footnote>F3</Footnote></Text>
+      </Flow></Document>,
+      { paper: factory },
+    );
+    const texts = calls.map((c) => c.text);
+    // 본문의 마커: before¹ r1² r2³ after + (helvetica에 ⁴가 없어 작은 숫자 4)
+    expect(texts.filter((t) => ['¹', '²', '³', '4'].includes(t))).toEqual(['¹', '²', '³', '4']);
+    // 쪽 아래 각주 블록에 네 본문이 번호 순서대로 있다
+    expect(calls.filter((c) => /^\d\.$/.test(c.text)).map((c) => c.text)).toEqual(['1.', '2.', '3.', '4.']);
+    const order = ['F0', 'N1', 'N2', 'F3'].map((t) => texts.indexOf(t));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    // cell 함수는 행마다 한 번만 불린다 (측정이 여러 번 돌아도 같은 노드를 쓴다)
+    expect(cell).toHaveBeenCalledTimes(2);
+  });
+
+  it('회귀(BUG-020): maxLines로 잘려 표시가 안 보이는 각주는 쪽 아래에 나오지 않고, 번호도 다음 각주가 이어 받는다', async () => {
+    const { calls, factory } = capture();
+    await renderPdfToBytes(
+      <Document><Page p={40}>
+        <Text size={14}>a<Footnote>FA</Footnote></Text>
+        <Col w={120}><Text size={14} maxLines={1}>bbbb<Footnote>FB</Footnote> cccc dddd eeee ffff<Footnote>CUT</Footnote></Text></Col>
+        <Text size={14}>z<Footnote>FZ</Footnote></Text>
+      </Page></Document>,
+      { paper: factory },
+    );
+    const texts = calls.map((c) => c.text);
+    expect(texts).not.toContain('CUT');
+    // 본문 표시: a¹ bbbb² … z³ (잘린 각주가 3을 차지하지 않는다)
+    expect(texts.filter((t) => ['¹', '²', '³'].includes(t))).toEqual(['¹', '²', '³']);
+    expect(calls.filter((c) => /^\d\.$/.test(c.text)).map((c) => c.text)).toEqual(['1.', '2.', '3.']);
+    expect(['FA', 'FB', 'FZ'].every((t) => texts.includes(t))).toBe(true);
+  });
+
+  it('회귀(BUG-020): 넓은 폭으로 먼저 재어 번호가 굳은 뒤 좁은 폭에서 잘린 각주도 번호를 차지하지 않는다 (Table 셀)', async () => {
+    // Table은 셀을 표 폭으로 한 번 잰 뒤(이때 CUT=1, FZ=2, FY=3) 열 폭 120으로 다시 잰다. 120에서는 maxLines=1에 CUT의 표시가 잘린다
+    const { calls, factory } = capture();
+    await renderPdfToBytes(
+      <Document><Page p={40}>
+        <Table data={[{ a: 1 }]} columns={[
+          { header: 'A', w: 120, cell: () => <Text size={14} maxLines={1}>bbbb cccc dddd eeee ffff<Footnote>CUT</Footnote></Text> },
+          { header: 'B', w: 200, cell: () => <Text size={14}>z<Footnote>FZ</Footnote></Text> },
+        ]} />
+        <Text size={14}>y<Footnote>FY</Footnote></Text>
+      </Page></Document>,
+      { paper: factory },
+    );
+    const texts = calls.map((c) => c.text);
+    expect(texts).not.toContain('CUT');
+    expect(texts.filter((t) => ['¹', '²', '³'].includes(t))).toEqual(['¹', '²']);
+    expect(calls.filter((c) => /^\d\.$/.test(c.text)).map((c) => c.text)).toEqual(['1.', '2.']);
+    expect(texts.indexOf('FZ')).toBeGreaterThan(-1);
+    expect(texts.indexOf('FY')).toBeGreaterThan(texts.indexOf('FZ'));
+  });
+
   it('4번째 마커(helvetica에 ⁴ 없음)는 0.62배 숫자를 0.38×size 올려 그린다', async () => {
     const { calls, factory } = capture();
     await renderPdfToBytes(
@@ -486,19 +600,19 @@ describe('underline / link 기하', () => {
   });
 });
 
-describe.skipIf(!hasLocal)('(i) justify CJK: Tc 배분 뒤 줄 오른쪽 끝 = maxW', () => {
+describe('(i) justify CJK: Tc 배분 뒤 줄 오른쪽 끝 = maxW', () => {
   it('공백 없는 한글 줄의 마지막 글자 오른쪽 끝이 200px', async () => {
-    const bytes = new Uint8Array(readFileSync(LOCAL_TTF));
+    const bytes = new Uint8Array(readFileSync(KO_TTF));
     const probe = new jsPDF({ unit: 'pt', format: 'a4' });
     probe.addFileToVFS('P.ttf', latin1(bytes));
-    probe.addFont('P.ttf', 'Pretendard', 'normal');
-    probe.setFont('Pretendard', 'normal');
+    probe.addFont('P.ttf', 'NanumMyeongjo', 'normal');
+    probe.setFont('NanumMyeongjo', 'normal');
     probe.setFontSize(14 * RATIO);
     const { calls, factory } = capture();
     const s = '가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사';
     await renderPdfToBytes(
       <Document><Page p={0}><Col w={200}><Text size={14} align="justify">{s}</Text></Col></Page></Document>,
-      { paper: factory, webFonts: { families: { Pretendard: bytes } } },
+      { paper: factory, webFonts: { families: { NanumMyeongjo: bytes } } },
     );
     const firstY = r2(calls[0]!.y);
     const line1 = calls.filter((c) => r2(c.y) === firstY);

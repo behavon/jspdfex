@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsPDF } from 'jspdf';
 import {
-  Col, Row, Text, Image, Svg, Custom, Document, Page,
+  Col, Row, Text, Image, Svg, Custom, Document, Page, Flow, Table,
   renderPdf, renderPdfToBytes, clearSvgRasterCache,
   type SvgAdapter, type SvgRasterRequest, type Rect, type PdfRenderContext,
 } from 'behavon-jspdfex';
@@ -214,7 +214,86 @@ describe('Image / Svg (레거시 이슈 1·5, FAST 압축, Pre-Pass 캐시)', ()
     expect(rasterize).toHaveBeenCalledTimes(1);
   });
 
-  it('Pre-Pass 없이 svg를 그리면 명확한 오류', async () => {
+  it('회귀(BUG-027): 해시가 같은 두 SVG(Aa/BB)를 같은 세션과 다음 세션에서 서로 다른 그림으로 래스터화한다', async () => {
+    const mk = (t: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${t}</text></svg>`;
+    const a = mk('Aa');
+    const b = mk('BB');
+    const PNG_A = Uint8Array.from([...PNG_1x1]);
+    const PNG_B = Uint8Array.from([...PNG_1x1]);
+    const rasterize = vi.fn(async (req: SvgRasterRequest) => (req.svg === a ? PNG_A : PNG_B));
+    const adapter: SvgAdapter = { rasterize, reset: vi.fn() };
+    const svg = (src: string) => Svg({ src, w: 37, h: 23, mode: 'raster' });
+    // 같은 세션: 두 원문 모두 어댑터에 간다. 같은 원문 두 번은 한 번만 간다
+    await renderPdfToBytes(Document({}, Page({ p: 0 }, svg(a), svg(b), svg(a))), { svgAdapter: adapter });
+    expect(rasterize.mock.calls.map((c) => c[0].svg)).toEqual([a, b]);
+    // 다음 세션: b만 있는 문서도 b의 PNG를 쓴다 (공유 캐시에서 a의 PNG를 꺼내지 않는다)
+    const added: Uint8Array[] = [];
+    const factory = () => {
+      const d = new jsPDF({ unit: 'pt', format: 'a4' });
+      const orig = d.addImage.bind(d) as (...args: unknown[]) => jsPDF;
+      (d as unknown as { addImage: (...args: unknown[]) => jsPDF }).addImage = (...args: unknown[]) => {
+        added.push(args[0] as Uint8Array);
+        return orig(...args);
+      };
+      return d;
+    };
+    await renderPdfToBytes(Document({}, Page({ p: 0 }, svg(b))), { svgAdapter: adapter, paper: factory });
+    expect(rasterize).toHaveBeenCalledTimes(2);
+    expect(added).toEqual([PNG_B]);
+    expect(added[0]).toBe(PNG_B);
+  });
+
+  it('회귀(BUG-028): 어댑터를 바꾸면 공유 캐시의 이전 어댑터 PNG를 쓰지 않는다. 같은 어댑터는 재사용한다', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><!-- bug-028 --><rect width="10" height="10"/></svg>';
+    const tree = Document({}, Page({ p: 0 }, Svg({ src: svg, w: 41, h: 19, mode: 'raster' })));
+    const A: SvgAdapter = { rasterize: vi.fn(async () => PNG_1x1), reset: vi.fn() };
+    const B: SvgAdapter = { rasterize: vi.fn(async () => PNG_1x1), reset: vi.fn() };
+    await renderPdfToBytes(tree, { svgAdapter: A });
+    await renderPdfToBytes(tree, { svgAdapter: B });
+    expect(A.rasterize).toHaveBeenCalledTimes(1);
+    expect(B.rasterize).toHaveBeenCalledTimes(1);
+    await renderPdfToBytes(tree, { svgAdapter: A });
+    await renderPdfToBytes(tree, { svgAdapter: B });
+    expect(A.rasterize).toHaveBeenCalledTimes(1);
+    expect(B.rasterize).toHaveBeenCalledTimes(1);
+  });
+
+  it('회귀(BUG-012): paper 팩토리가 Letter 문서를 만들 때 orientation만 준 Page는 Letter 가로다 (A4 가로가 아니다)', async () => {
+    const factory = () => new jsPDF({ unit: 'pt', format: 'letter', compress: false });
+    const text = latin1(await renderPdfToBytes(Document({}, Page({ p: 0 }, Text('a')), Page({ p: 0, orientation: 'landscape' }, Text('b'))), { paper: factory }));
+    const boxes = [...text.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Math.round(Number(m[1])), Math.round(Number(m[2]))]);
+    expect(boxes).toEqual([[612, 792], [792, 612]]);
+  });
+
+  it('회귀(BUG-011): 트리 밖에서 만들어지는 Svg(Flow header·footer·watermark 빌더, Table cell)도 그리기 전에 래스터화된다', async () => {
+    const rasterize = vi.fn(async (_req: SvgRasterRequest) => PNG_1x1);
+    const reset = vi.fn();
+    const mk = (id: string, w: number) => Svg({ src: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><!-- late-${id} --><rect width="10" height="10"/></svg>`, w, h: 10, mode: 'raster' });
+    const tree = Document(
+      {},
+      Flow(
+        { margin: 40, header: () => mk('header', 11), footer: () => mk('footer', 12), watermark: () => mk('watermark', 13) },
+        Table({ data: [{ k: 1 }, { k: 2 }], columns: [{ header: 'h', cell: () => mk('cell', 14), footer: () => mk('foot', 15) }] }),
+      ),
+    );
+    const text = latin1(await renderPdfToBytes(tree, { svgAdapter: { rasterize, reset } }));
+    expect(rasterize.mock.calls.map((c) => c[0].widthPx).sort()).toEqual([11, 12, 13, 14, 15]);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(text).toContain('/Subtype /Image');
+  });
+
+  it('회귀(BUG-032): SVG 래스터 뒤 문서 생성이 실패해도 reset을 한 번 부르고 원래 오류를 던진다', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><!-- bug-032 --><rect width="1" height="1"/></svg>';
+    const tree = Document({}, Page({}, Svg({ src: svg, w: 3, h: 3, mode: 'raster' })));
+    const a: SvgAdapter = { rasterize: vi.fn(async () => PNG_1x1), reset: vi.fn() };
+    await expect(renderPdfToBytes(tree, { svgAdapter: a, paper: () => { throw new Error('factory boom'); } })).rejects.toThrow('factory boom');
+    expect(a.reset).toHaveBeenCalledTimes(1);
+    const b: SvgAdapter = { rasterize: vi.fn(async () => PNG_1x1), reset: vi.fn() };
+    await expect(renderPdfToBytes(tree, { svgAdapter: b, paper: () => new jsPDF(), security: { userPassword: 'x' } })).rejects.toThrow(/encryption to your own jsPDF factory/);
+    expect(b.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('어댑터가 던진 오류는 그대로 전파되고 reset은 한 번 불린다', async () => {
     const bad: SvgAdapter = { rasterize: vi.fn(async () => { throw new Error('boom'); }), reset: vi.fn() };
     await expect(renderPdfToBytes(Document({}, Page({}, Svg({ src: '<svg/>', w: 1, h: 1, mode: 'raster' }))), { svgAdapter: bad })).rejects.toThrow('boom');
     expect(bad.reset).toHaveBeenCalledTimes(1);

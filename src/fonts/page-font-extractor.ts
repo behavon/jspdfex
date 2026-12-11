@@ -12,6 +12,7 @@
  *  - 헤더/푸터 렌더 함수가 만드는 글자는 트리에 없어 스캔할 수 없다. 그 글자가 비ASCII면 본문에도 같은 문자가 있어야 청크가 로드된다.
  */
 import { walkNodes, type PdfNode } from '../core/vnode.js';
+import { svgNeedsRaster, type SvgProps } from '../nodes/media.js';
 import type { FontStyleKey, WebFontConfig } from './web-font-manager.js';
 
 export type PageFaceStyle = FontStyleKey | 'variable' | 'variableitalic';
@@ -170,10 +171,40 @@ export function scanPageFontFaces(doc?: DocumentLike): PageFontScan {
   return { faces, blockedSheets, skippedFamilies };
 }
 
-const TEXT_PROPS = ['header', 'label', 'placeholder', 'value', 'title', 'sectionTitle', 'text'];
+/**
+ * Text 자식 문자열이 아닌 곳에서 그려지는 글자: 폼 값·placeholder·옵션, ProgressBar 라벨, 벡터 SVG의 <text>.
+ * 이 글자들은 기본 패밀리(normal)로 시작해 글리프가 없으면 나머지 패밀리로 넘어간다 (form.ts fieldFont, text.ts splitByFont).
+ */
+export function looseTexts(node: PdfNode): string[] {
+  const out: string[] = [];
+  const push = (v: unknown) => {
+    if (typeof v === 'string' && v) out.push(v);
+  };
+  const p = node.props as Record<string, unknown>;
+  // bookmark 제목은 TableOfContents가 PDF 글꼴로 그린다
+  push(p.bookmark);
+  if (node.type === 'textfield') {
+    push(p.value);
+    push(p.placeholder);
+  } else if (node.type === 'selectfield') {
+    if (Array.isArray(p.options)) for (const o of p.options) push(o);
+    push(p.value);
+  } else if (node.type === 'progressbar') {
+    if (p.showLabels && Array.isArray(p.segments)) for (const seg of p.segments as Array<{ label?: unknown }>) push(seg?.label);
+  } else if (node.type === 'svg' && typeof p.src === 'string' && !svgNeedsRaster(p as unknown as SvgProps)) {
+    // 래스터 SVG의 글자는 브라우저가 자기 글꼴로 그리므로 PDF 글꼴이 필요 없다
+    for (const m of p.src.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)) push((m[1] as string).replace(/<[^>]*>/g, ''));
+  }
+  return out;
+}
 
-/** 트리에 실제 등장한 코드포인트 (문자열 자식 · 텍스트 성격 props · 표 데이터 · 폼 옵션) + ASCII */
-export function collectCodePoints(tree: PdfNode): Set<number> {
+const TEXT_PROPS = ['header', 'label', 'placeholder', 'value', 'title', 'sectionTitle', 'text', 'bookmark'];
+
+/**
+ * 트리에 실제 등장한 코드포인트 (문자열 자식 · 텍스트 성격 props · 표 데이터 · 폼 옵션) + ASCII.
+ * extraRoots는 트리 밖에서 만들어지는 노드(표 cell·format 결과, Flow 머리글·바닥글)다.
+ */
+export function collectCodePoints(tree: PdfNode, extraRoots: readonly PdfNode[] = []): Set<number> {
   const set = new Set<number>();
   for (let c = 0x20; c <= 0x7e; c++) set.add(c);
   const addText = (s: string) => {
@@ -186,10 +217,12 @@ export function collectCodePoints(tree: PdfNode): Set<number> {
     else if (Array.isArray(v)) for (const x of v) addValue(x, depth + 1);
     else if (typeof v === 'object') for (const x of Object.values(v as Record<string, unknown>)) addValue(x, depth + 1);
   };
-  walkNodes(tree, (node) => {
+  for (const root of [tree, ...extraRoots]) walkNodes(root, (node) => {
     for (const ch of node.children) if (typeof ch === 'string') addText(ch);
     const props = node.props as Record<string, unknown>;
     for (const k of TEXT_PROPS) if (typeof props[k] === 'string') addText(props[k] as string);
+    // ProgressBar 라벨·벡터 SVG <text>처럼 자식 문자열이 아닌 곳에서 PDF 글꼴로 그리는 글자
+    for (const s of looseTexts(node)) addText(s);
     if (Array.isArray(props['options'])) addValue(props['options'], 0);
     if (node.type === 'table') {
       addValue(props['data'], 0);
@@ -210,8 +243,8 @@ export const PAGE_FONT_CACHE = 'behavon-jspdfex-page-fonts-v1';
  * 스캔 결과와 문서 트리에서 WebFontConfig를 만든다. 쓸 수 있는 @font-face가 없으면 null.
  * 패밀리 순서는 스타일시트 등장 순서(첫 패밀리가 기본 패밀리 후보가 된다).
  */
-export function fromPageConfig(tree: PdfNode, scan: PageFontScan): WebFontConfig | null {
-  const cps = collectCodePoints(tree);
+export function fromPageConfig(tree: PdfNode, scan: PageFontScan, extraRoots: readonly PdfNode[] = []): WebFontConfig | null {
+  const cps = collectCodePoints(tree, extraRoots);
   const byFamily = new Map<string, PageFontFace[]>();
   for (const f of scan.faces) {
     if (f.unicodeRange && !intersects(f.unicodeRange, cps)) continue;

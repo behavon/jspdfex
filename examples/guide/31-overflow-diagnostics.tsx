@@ -30,8 +30,9 @@ const KO = {
   msg2: 'HORIZONTAL_OVERFLOW: Document > Page[1] > Col > Row(toolbar) width 692px exceeds 492px by +200px on page 1',
   col: { field: '필드', type: '타입', meaning: '뜻' },
   fields: [
-    { field: 'code', type: 'string', meaning: '네 가지 코드 중 하나 (PAGE_VERTICAL_OVERFLOW · BOX_VERTICAL_OVERFLOW · UNBREAKABLE_OVERFLOW · HORIZONTAL_OVERFLOW)' },
-    { field: 'page', type: 'number', meaning: '넘침이 발견된 페이지 번호 (1부터)' },
+    { field: 'code', type: 'string', meaning: '넘침 네 코드(PAGE_VERTICAL_OVERFLOW · BOX_VERTICAL_OVERFLOW · UNBREAKABLE_OVERFLOW · HORIZONTAL_OVERFLOW) 또는 경고 HEADING_SEPARATED' },
+    { field: 'severity', type: "'error' | 'warning'", meaning: '넘침은 error, HEADING_SEPARATED는 warning. strictLayout·hasOverflow는 error만 센다' },
+    { field: 'page', type: 'number', meaning: '진단이 발견된 페이지 번호 (1부터)' },
     { field: 'overflowPx', type: 'number', meaning: '한도를 넘은 px (measuredSize − limitSize)' },
     { field: 'measuredSize', type: 'number', meaning: '내용의 실제 높이 또는 너비 (px)' },
     { field: 'limitSize', type: 'number', meaning: '넘은 한도: h, maxH, 페이지 높이 또는 가용 너비 (px)' },
@@ -59,8 +60,9 @@ const EN: typeof KO = {
   msg2: 'HORIZONTAL_OVERFLOW: Document > Page[1] > Col > Row(toolbar) width 692px exceeds 492px by +200px on page 1',
   col: { field: 'Field', type: 'Type', meaning: 'Meaning' },
   fields: [
-    { field: 'code', type: 'string', meaning: 'One of four codes (PAGE_VERTICAL_OVERFLOW · BOX_VERTICAL_OVERFLOW · UNBREAKABLE_OVERFLOW · HORIZONTAL_OVERFLOW)' },
-    { field: 'page', type: 'number', meaning: 'Page on which the overflow was found (1-based)' },
+    { field: 'code', type: 'string', meaning: 'One of the four overflow codes (PAGE_VERTICAL_OVERFLOW · BOX_VERTICAL_OVERFLOW · UNBREAKABLE_OVERFLOW · HORIZONTAL_OVERFLOW) or the warning HEADING_SEPARATED' },
+    { field: 'severity', type: "'error' | 'warning'", meaning: 'error for overflows, warning for HEADING_SEPARATED. strictLayout and hasOverflow count only error' },
+    { field: 'page', type: 'number', meaning: 'Page on which the diagnostic was found (1-based)' },
     { field: 'overflowPx', type: 'number', meaning: 'How many px the limit was exceeded by (measuredSize − limitSize)' },
     { field: 'measuredSize', type: 'number', meaning: 'Natural height or width of the content (px)' },
     { field: 'limitSize', type: 'number', meaning: 'The limit that was exceeded: h, maxH, page height, or available width (px)' },

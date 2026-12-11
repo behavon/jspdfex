@@ -12,6 +12,7 @@ examples/output/
 # not part of the distribution: archived drafts, plan docs, original sample documents
 legacy/
 plan/
+internal/
 
 # local tooling · OS
 .claude/

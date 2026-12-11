@@ -90,7 +90,7 @@ You get one A4 page with a caption and, under it, a pill-shaped track 240 px wid
 | `total` | `number` | sum of values | The value that fills the whole bar. Smaller sums leave the right part of the track empty. |
 | `radius` | `number` | `h / 2` | Corner radius in px. |
 | `bg` | `string` | `'surface'` | Color of the empty track. Any hex color or color token, with an optional `/alpha`. |
-| `showLabels` | `boolean` | `false` | Print each segment's `label` inside it when it fits. |
+| `showLabels` | `boolean` | `false` | Print each segment's `label` inside it when it fits. Characters the default font lacks are drawn with another family from `webFonts`. |
 | `labelSize` | `number` | `min(10, h × 0.6)` | Label text size in px. |
 | `labelColor` | `string` | `'inverse'` | Label text color. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | Shared by every node. See [Debug flags](./32-debug-flags.md) and [Output filters](./33-output-filters.md). |

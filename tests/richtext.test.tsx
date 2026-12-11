@@ -2,13 +2,13 @@
  * Phase 3 — 인라인 리치 텍스트: 중첩 스팬 · justify · underline · link · t 태그 · Footnote · 한·영 폴백
  */
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { jsPDF } from 'jspdf';
-import { Document, Page, Col, Text, Footnote, t, renderPdfToBytes, renderPdf, measurePdf, isPdfNode } from 'behavon-jspdfex';
+import { Document, Page, Col, Text, TextField, ProgressBar, Footnote, t, createTheme, renderPdfToBytes, renderPdf, measurePdf, isPdfNode, scanFontUsage } from 'behavon-jspdfex';
 import { latin1, RAW } from './helpers';
 
-const LOCAL_TTF = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-Regular.ttf';
-const hasLocal = existsSync(LOCAL_TTF);
+/** 한글 글리프가 든 저장소 안 TTF (examples/assets/fonts, OFL). 저장소 밖 경로를 읽으면 다른 PC·CI에서 이 테스트들이 건너뛰어진다 */
+const KO_TTF = new URL('../examples/assets/fonts/nanum-myeongjo/NanumMyeongjo-Regular.ttf', import.meta.url);
 
 function captureText() {
   const calls: Array<{ text: string; x: number; y: number; font: string; style: string }> = [];
@@ -162,26 +162,70 @@ describe('<Footnote>', () => {
   });
 });
 
-describe.skipIf(!hasLocal)('Mixed-Script 폴백 (로컬 Pretendard)', () => {
+describe('Mixed-Script 폴백 (저장소 안 나눔명조 TTF)', () => {
   it('helvetica Text 안의 한글은 cmap에 없어 등록된 TTF 패밀리 런으로 쪼개진다', async () => {
     const { calls, factory } = captureText();
-    const bytes = new Uint8Array(readFileSync(LOCAL_TTF));
+    const bytes = new Uint8Array(readFileSync(KO_TTF));
     await renderPdfToBytes(
       <Document><Page p={0}><Text font="helvetica" size={14}>Total 합계 end</Text></Page></Document>,
-      { paper: factory, webFonts: { families: { Pretendard: bytes } } },
+      { paper: factory, webFonts: { families: { NanumMyeongjo: bytes } } },
     );
     const ko = calls.find((c) => c.text.includes('합계'));
     expect(ko).toBeDefined();
-    expect(ko!.font).toBe('Pretendard');
+    expect(ko!.font).toBe('NanumMyeongjo');
     expect(calls.find((c) => c.text === 'Total')!.font).toBe('helvetica');
     expect(calls.find((c) => c.text === 'end')!.font).toBe('helvetica');
   });
 
+  it('회귀(BUG-009): TextField placeholder와 ProgressBar 라벨도 기본 패밀리에 없는 글자를 폴백 패밀리로 그린다', async () => {
+    const { calls, factory } = captureText();
+    const bytes = new Uint8Array(readFileSync(KO_TTF));
+    await renderPdfToBytes(
+      <Document><Page p={0}>
+        <Text font="NanumMyeongjo">가</Text>
+        <TextField name="n" h={40} placeholder="Name 이름" />
+        <ProgressBar h={30} showLabels labelSize={10} segments={[{ value: 1, color: '#2563EB', label: '완료 ok' }]} />
+      </Page></Document>,
+      { paper: factory, theme: createTheme({ font: { family: 'helvetica' } }), webFonts: { families: { NanumMyeongjo: bytes } } },
+    );
+    expect(calls.find((c) => c.text === '이름')!.font).toBe('NanumMyeongjo');
+    expect(calls.find((c) => c.text === 'Name ')!.font).toBe('helvetica');
+    expect(calls.find((c) => c.text === '완료')!.font).toBe('NanumMyeongjo');
+    expect(calls.find((c) => c.text === ' ok')!.font).toBe('helvetica');
+    // 조각은 이어서 놓인다: 둘째 조각의 x가 첫 조각보다 오른쪽
+    expect(calls.find((c) => c.text === '이름')!.x).toBeGreaterThan(calls.find((c) => c.text === 'Name ')!.x);
+    expect(calls.find((c) => c.text === ' ok')!.x).toBeGreaterThan(calls.find((c) => c.text === '완료')!.x);
+  });
+
+  it('회귀(BUG-009): placeholder·라벨만 폴백 패밀리를 쓰는 문서도 그 패밀리를 싣는다 (같은 패밀리를 쓰는 Text가 없어도)', async () => {
+    const { calls, factory } = captureText();
+    const bytes = new Uint8Array(readFileSync(KO_TTF));
+    const cfg = { paper: factory, theme: createTheme({ font: { family: 'helvetica' } }), webFonts: { families: { NanumMyeongjo: bytes } } };
+    await renderPdfToBytes(<Document><Page p={0}><TextField name="n" h={40} placeholder="Name 이름" /></Page></Document>, cfg);
+    expect(calls.find((c) => c.text === '이름')!.font).toBe('NanumMyeongjo');
+    calls.length = 0;
+    await renderPdfToBytes(
+      <Document><Page p={0}><ProgressBar h={30} showLabels labelSize={10} segments={[{ value: 1, color: '#2563EB', label: '완료 ok' }]} /></Page></Document>,
+      cfg,
+    );
+    expect(calls.find((c) => c.text === '완료')!.font).toBe('NanumMyeongjo');
+  });
+
+  it('scanFontUsage: placeholder·라벨이 Latin뿐이면 기본 패밀리만, Latin 외 문자가 있으면 나머지 패밀리의 normal도 요구한다', () => {
+    const keys = (tree: Parameters<typeof scanFontUsage>[0]) => [...scanFontUsage(tree, 'helvetica', ['KoFont']).keys()].sort();
+    expect(keys(<Document><Page><ProgressBar h={30} showLabels segments={[{ value: 1, color: '#000', label: 'ok' }]} /></Page></Document>)).toEqual(['helvetica::normal']);
+    expect(keys(<Document><Page><ProgressBar h={30} showLabels segments={[{ value: 1, color: '#000', label: '완료' }]} /></Page></Document>)).toEqual(['KoFont::normal', 'helvetica::normal']);
+    // showLabels가 없으면 라벨을 그리지 않으므로 아무 글꼴도 요구하지 않는다
+    expect(keys(<Document><Page><ProgressBar h={30} segments={[{ value: 1, color: '#000', label: '완료' }]} /></Page></Document>)).toEqual([]);
+    expect(keys(<Document><Page><TextField name="a" h={40} placeholder="이름" /></Page></Document>)).toEqual(['KoFont::normal', 'helvetica::normal']);
+    expect(keys(<Document><Page><TextField name="a" h={40} placeholder="Name" /></Page></Document>)).toEqual(['helvetica::normal']);
+  });
+
   it('renderPdf 결과에 폴백 폰트가 임베드된다', async () => {
-    const bytes = new Uint8Array(readFileSync(LOCAL_TTF));
+    const bytes = new Uint8Array(readFileSync(KO_TTF));
     const r = await renderPdf(
       <Document><Page p={0}><Text font="helvetica">A 가 B</Text></Page></Document>,
-      { webFonts: { families: { Pretendard: bytes } } },
+      { webFonts: { families: { NanumMyeongjo: bytes } } },
     );
     expect(r.pageCount).toBe(1);
     const text = latin1(new Uint8Array(await r.blob.arrayBuffer()));

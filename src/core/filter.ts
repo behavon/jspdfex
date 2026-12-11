@@ -73,6 +73,11 @@ function decide(node: PdfNode, cfg: FilterConfig, defaultMode: HideMode): HideMo
   return null;
 }
 
+/**
+ * 트리에 필터를 적용한 새 트리를 돌려준다.
+ * 여기서 `pages`는 Document 직계 `<Page>`의 순서 번호만 센다(`<Flow>`는 세지 않고 남긴다).
+ * renderPdf·measurePdf의 `pages`는 다르다: 레이아웃 뒤 실제 출력 쪽 번호로 고른다(세션은 이 함수에 `pages`를 넘기지 않는다).
+ */
 export function applyFilters(tree: PdfNode, cfg: FilterConfig): PdfNode {
   const defaultMode: HideMode = cfg.hideMode ?? 'collapse';
   const needs = hasActiveFilters(cfg);

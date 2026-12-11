@@ -74,7 +74,7 @@ You get one A4 page with an 18 px square with a thin gray border and rounded cor
 
 ## Props
 
-The first ten rows are shared by `TextField`, `CheckBox` and `SelectField`; the defaults in parentheses apply to `CheckBox`.
+The first ten rows are shared by `TextField`, `CheckBox` and `SelectField`; the defaults shown are those of `CheckBox`.
 
 | Prop | Type | Default | What it does |
 | --- | --- | --- | --- |

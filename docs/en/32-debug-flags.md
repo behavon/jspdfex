@@ -46,7 +46,7 @@ You get one A4 page with three KPI cards. The grid has a solid blue border and a
    await renderPdf(<Report />, { flags: ['section', 'slot'] });
    ```
 
-3. **Pick a preset by its meaning.** Five names come with a built-in style. `section` (solid blue, badge with size) is for large regions; `slot` (dashed green with tint, badge) for places where content goes; `leaf` (thin dashed violet, no badge) for small nodes such as `Text`; `print-guide` (dashed grey, badge, drawn under the background) for margins and safe areas; `overflow` (solid red with tint, badge) for nodes that overflowed.
+3. **Pick a preset by its meaning.** Five names come with a built-in style. `section` (solid blue, badge with size) is for large regions; `slot` (dashed green with tint, badge) for places where content goes; `leaf` (thin dashed violet, no badge) for small nodes such as `Text`; `print-guide` (dashed gray, badge, drawn under the background) for margins and safe areas; `overflow` (solid red with tint, badge) for nodes that overflowed.
 
 4. **Put a node in several layers.** `flag={['slot', 'focus']}` lists more than one name. The node is drawn when any of them is on. A name that is not a preset, such as `focus`, draws nothing until you give it a style (steps 5 and 6).
 
@@ -57,7 +57,7 @@ You get one A4 page with three KPI cards. The grid has a solid blue border and a
    <Col flag={['slot', 'focus']} flagStyle={{ focus: { border: '1 solid #DB2777', showLabel: true } }} />
    ```
 
-6. **Style a flag name for the whole document.** `flagStyles` in the render config maps names to styles. It overrides the presets and adds your own names. A node's `flagStyle` still wins over it.
+6. **Style a flag name for the whole document.** `flagStyles` in the render config maps names to styles. An entry with a preset's name replaces that preset as a whole (fields you leave out are not taken from the preset), and new names add your own flags. A node's `flagStyle` still wins over it. The document-wide `overflow` layer from step 7 is always drawn only on nodes with an overflow, even if your `overflow` style leaves out `onlyOnOverflow`.
 
    ```tsx
    await renderPdf(<Report />, {
@@ -66,7 +66,7 @@ You get one A4 page with three KPI cards. The grid has a solid blue border and a
    });
    ```
 
-7. **Light up every overflow.** `flags: ['overflow']` paints the red preset on every node that has a layout diagnostic, with no `flag` needed on the node. Combine it with [Overflow diagnostics](./31-overflow-diagnostics.md) to see where the message points.
+7. **Light up every overflow.** `flags: ['overflow']` paints the red preset on every node that has an overflow (`error`) diagnostic, with no `flag` needed on the node. Nodes with only a warning are not painted. Combine it with [Overflow diagnostics](./31-overflow-diagnostics.md) to see where the message points.
 
 ## Options
 
@@ -83,7 +83,7 @@ Render options:
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `flags` | `string[] \| boolean` | `[]` | Names to draw. `true` or `['*']` draws all. Empty draws nothing and adds no bytes. |
-| `flagStyles` | `Record<string, FlagLayerStyle>` | presets | Styles by flag name, merged over the five presets. |
+| `flagStyles` | `Record<string, FlagLayerStyle>` | presets | Styles by flag name. An entry replaces the preset of the same name; other presets stay. |
 
 Fields of a `FlagLayerStyle`:
 
@@ -125,5 +125,5 @@ The five presets, as `flagStyles` would spell them:
 
 - [Overflow diagnostics](./31-overflow-diagnostics.md): what the `overflow` flag highlights and how to read the message.
 - [Output filters](./33-output-filters.md): the other shared node props, `tag` and `hidden`.
-- [Background, border, radius](./10-background-border-radius.md): the border and color strings that `FlagLayerStyle` accepts.
+- [Background, border and radius](./10-background-border-radius.md): the border and color strings that `FlagLayerStyle` accepts.
 - [Sizes and spacing](./09-sizes-and-spacing.md): the px shown in the badge.

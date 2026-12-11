@@ -57,9 +57,9 @@ You get one light-gray A4 page with a 48 px margin (px here means behavon-jspdfe
 
    `paper` is `'a4'`, `'letter'`, `'a3'`, `'a5'`, `'legal'`, or `[width, height]` in the unit of the render config (points by default).
 
-7. **Change the scale with `designWidth`.** All px values are measured against a design width that maps to the paper width. The default is 1200. A smaller `designWidth` makes everything on the page larger, a bigger one makes it smaller.
+7. **Change the scale with `designWidth`.** All px values are measured against a design width that maps to the paper width. The default is 1200. A smaller `designWidth` makes everything on the page larger; a bigger one makes it smaller.
 
-8. **Align the stack.** `justify` moves the whole stack down the page: `"end"` puts it at the bottom, `"between"` spreads the children over the full height. `align` sets the horizontal position of children that are narrower than the page; the default `"stretch"` makes them full width.
+8. **Align the stack.** `justify` sets the vertical position of the child stack: `"end"` puts it at the bottom, `"between"` spreads the children over the full height. `align` sets the horizontal position of children that are narrower than the page; the default `"stretch"` makes them full width.
 
 ## Props
 
@@ -87,7 +87,7 @@ You get one light-gray A4 page with a 48 px margin (px here means behavon-jspdfe
 | `justify` | `'start' \| 'center' \| 'end' \| 'between'` | `'start'` | Where the stack of children sits along the height. |
 | `align` | `'start' \| 'center' \| 'end' \| 'stretch' \| 'baseline'` | `'stretch'` | Horizontal position of children that are narrower than the page. |
 | `divider` | `string` | – | A line drawn in the middle of every `gap`, e.g. `"0.5 solid border"`. |
-| `bg` | `string` | – | Background color or gradient for the whole sheet. See [Background, border, radius](./10-background-border-radius.md). |
+| `bg` | `string` | – | Background color or gradient for the whole sheet. See [Background, border and radius](./10-background-border-radius.md). |
 | `border`, `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | `string` | – | Border along the paper edge, e.g. `"1 solid border"`. |
 | `breakPolicy`, `boxBreak`, `span` | | | Accepted but unused on a page; they matter inside a `Flow`. See [Page break](./05-page-break.md). |
 | `bookmark`, `link` | `string` | – | A bookmark entry for this page; a link target for the whole page. See [Section and bookmarks](./04-section-and-bookmarks.md). |
@@ -95,10 +95,10 @@ You get one light-gray A4 page with a 48 px margin (px here means behavon-jspdfe
 
 ## Common mistakes
 
-- **A `PAGE_VERTICAL_OVERFLOW` warning appears and the bottom of the content is cut off.** The children are taller than the sheet minus the padding. A `Page` never adds a page. Shorten the content, reduce `p`, or switch to a `Flow`.
+- **A `PAGE_VERTICAL_OVERFLOW` error appears in the diagnostics and the bottom of the content is cut off.** The children are taller than the sheet minus the padding. A `Page` never adds a page. Shorten the content, reduce `p`, or switch to a `Flow`.
 - **`<Document> children must be <Page> or <Flow>`.** A `Col`, `Text`, or other node sits directly under `Document`. Wrap it in a `Page`.
 - **The content touches the paper edge.** `p` is missing. A page has no default margin; set `p`.
-- **A child with `flex` does not grow to fill the page.** `flex` only shares space inside a box with a fixed height, and a page has none. Use `justify` on the page, or give the child an explicit `h`.
+- **A child with `flex` does not grow to fill the page.** `flex` only shares space inside a box with an explicit `h`, and a `Page` does not count as one even though it is paper-sized. Use `justify` on the page, or give the child an explicit `h`.
 - **The layout fits A4 but overflows on Letter.** The design width maps to the paper width, so a shorter paper has less height in px. Check both papers with `measurePdf`, described on [Overflow diagnostics](./31-overflow-diagnostics.md).
 - **A `[width, height]` paper comes out the wrong size.** The numbers are in the unit of the render config, points unless you changed it, not in px.
 
@@ -112,6 +112,6 @@ You get one light-gray A4 page with a 48 px margin (px here means behavon-jspdfe
 
 - [Flow](./03-flow.md): the other kind of page, which adds sheets as the content grows.
 - [Sizes and spacing](./09-sizes-and-spacing.md): what a px is and how `designWidth` scales it.
-- [Background, border, radius](./10-background-border-radius.md): every form `bg` and `border` accept.
+- [Background, border and radius](./10-background-border-radius.md): every form `bg` and `border` accept.
 - [Col and Row](./08-col-and-row.md): the stacking rules a `Page` shares with `Col`.
 - [Output options and security](./34-output-options-and-security.md): the render config that sets the default paper.

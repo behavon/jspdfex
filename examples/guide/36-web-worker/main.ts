@@ -18,6 +18,8 @@ const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'modu
 
 let seq = 0;
 let currentUrl: string | null = null;
+// Set once the worker has failed to load or run. A dead worker never answers, so later clicks must not wait for it.
+let workerFailure: string | null = null;
 
 // 2. Receive the bytes and show them. A Blob URL in an <iframe> is the simplest preview.
 worker.addEventListener('message', (e: MessageEvent<WorkerResponse>) => {
@@ -33,8 +35,24 @@ worker.addEventListener('message', (e: MessageEvent<WorkerResponse>) => {
   status.textContent = `${(blob.size / 1024).toFixed(1)} KB in ${e.data.elapsedMs.toFixed(0)} ms (worker)`;
 });
 
+// A worker that fails to load or throws outside its message handler never posts a reply.
+// Without these listeners the button would stay disabled and the status would keep saying "Rendering…".
+worker.addEventListener('error', (e) => {
+  workerFailure = `Worker failed: ${e.message || 'could not load or run the worker script'}`;
+  renderBtn.disabled = false;
+  status.textContent = workerFailure;
+});
+worker.addEventListener('messageerror', () => {
+  renderBtn.disabled = false;
+  status.textContent = 'Worker reply could not be read';
+});
+
 // 3. Send data, not nodes. The worker builds the tree.
 function renderInWorker() {
+  if (workerFailure) {
+    status.textContent = workerFailure;
+    return;
+  }
   const req: WorkerRequest = {
     id: ++seq,
     title: 'Latency report',

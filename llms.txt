@@ -1,4 +1,4 @@
-# behavon-jspdfex v1 — 1-page rules for AI coding agents
+# behavon-jspdfex — 1-page rules for AI coding agents
 
 behavon-jspdfex is a declarative layout engine on top of jsPDF 4.x. You describe a document as a tree of pure-data nodes
 (functional DSL in .ts, or Zero-React JSX in .tsx) and `renderPdf` compiles it to a vector PDF in the browser,
@@ -33,20 +33,27 @@ and scale to the chosen paper (`paper: { format: 'a4' | 'letter', unit: 'pt' | '
 - `<ZBox>` stacks children on top of each other; `<Anchor align="top-right" offsetX offsetY>` positions inside ZBox (9 anchor points: top|center|bottom × left|center|right).
 - `<Text size bold semibold weight="normal|medium|semibold|bold|number" italic color align="left|center|right|justify" valign lineHeight maxLines ellipsis underline link font w flex>`
   (no `letterSpacing`, no `medium` boolean: use `weight="medium"`).
-  Children: strings and nested `<Text>` spans (rich text). Tagged template: `t\`total ${t.bold()('42')} ${t.color('good')('ok')}\``.
+  Children: strings and nested `<Text>` spans (rich text). Tagged template: `` t`total ${t.bold()('42')} ${t.color('good')('ok')}` ``.
   `<Footnote>` inside Text → superscript number, note rendered at the bottom of the page it lands on (Flow or fixed Page).
-- `<Table data columns autoPageBreak repeatHeader zebra minRowH headerH headerBg headerColor headerSize headerDivider rowDivider colDivider footerBg border radius afterRender>`
+- `<Table data columns autoPageBreak repeatHeader zebra minRowH headerH headerBg headerColor headerSize headerDivider rowDivider colDivider footerBg border radius afterRender rotate>`
+  `rotate`: draw the whole table turned 90° CCW on portrait pages (only as a direct child of a single-column Flow; starts a new page, one slice per page, table width = page content height).
   (the footer row comes from the columns' `footer` entries; there is no `footer` prop on Table).
-  column: `{ header, field, w: number|'auto'|'1fr', align, size, bold, color: string|(v)=>token, bg, format: (v)=>string, cell: (row)=>node, footer: (rows)=>string, maxLines }`.
+  column: `{ header, field, w: number|'auto'|'1fr', align, size, bold, color: string|(v)=>token, bg, format: (v)=>string, cell: (row)=>node, footer: (rows)=>string, maxLines, group, merge, headerVertical, vertical }`.
+  `group: ['2025', 'H1']` stacks header stages (shared path prefix = one col-spanning cell; shorter path = header fills the remaining stages); `{ text, vertical: true }` turns a group cell.
+  `merge: true` merges equal values of neighboring rows (row header); in adjacent merge columns the edge-side column is outer (left/middle block: left column; block touching only the right edge: right column).
+  `footer: ['Subtotal', 'Total']` = footer stages; `null` joins the cell on the left (or right when leading); a shorter array's last entry fills the remaining stages.
+  `headerVertical` / `vertical`: header / data cell text turned 90° CCW, one line.
   `<Column>` JSX children are equivalent to `columns`. Row height is measured per cell (2-stage).
 - Micro charts (pure vector): `<Sparkline data h w stroke fill band min max>`, `<ProgressBar segments=[{value,color,label}] total h radius showLabels>`.
+- Canvas charts (Chart.js, browser DOM only): `captureChartsSequentially({ pixelRatio: 2, items: [{ key, w, h, render: (canvas, pixelRatio) => { canvas.width = w; canvas.height = h; return new Chart(canvas, { options: { animation: false, responsive: false, devicePixelRatio: pixelRatio } }); } }] })` → `Record<string, Uint8Array>` for `<Image src={charts.key} w={...} alias="key" />`. Reset `canvas.width`/`height` to logical `w`/`h` before `new Chart` (avoids `pixelRatio²` double scaling) and return the Chart instance so `destroy()` runs automatically.
 - Media: `<Image src={Uint8Array|dataURL} w h alias>` (no `fit`; http(s) URLs are not fetched: fetch the bytes yourself), `<Svg src={markup} w h mode="auto|vector|raster">` (auto = vector unless
   filters/images/masks present), `<Custom w h paint={(doc, rect, ctx) => ...}>` for raw jsPDF drawing.
+  Vector `<Svg>` text: `<tspan>` in source order, `x y dx dy` (per-character lists allowed), `<textPath href startOffset>`; `display="none"` and `visibility` are honored.
 - Forms: `<TextField>` `<CheckBox>` `<SelectField>`. Multi-column prose: `<MultiCol cols>`.
 - Color tokens: `primary good caution danger muted text surface border inverse`; alpha with `token/20`.
 
 ## Fonts (Korean etc.)
-- Omit `webFonts`: if the tree contains non-Latin text the OFL Pretendard preset (.woff from jsDelivr) loads automatically.
+- Omit `webFonts`: if the tree contains non-Latin text the OFL Pretendard preset (.woff from jsDelivr) loads automatically. "Text" includes table data/headers, nodes returned by table `cell`/footer functions, form values/placeholders/options, ProgressBar labels, vector SVG `<text>`, and Flow header/footer/watermark builders (called once before layout with `{ page: 1, totalPages: 1, flowPage: 1 }`).
 - `webFonts: 'from-page'`: reuse the page's own `@font-face` (unicode-range chunks picked by the characters you use; same-origin or
   CORS stylesheets only; TrueType/.woff/.woff2 sources; browser main thread only).
 - `webFonts: { families: { Inter: { normal: url, bold: url }, Pretendard: '/fonts/PretendardVariable.ttf' } }`
@@ -54,17 +61,19 @@ and scale to the chosen paper (`paper: { format: 'a4' | 'letter', unit: 'pt' | '
   only the ones the tree uses) when `import 'behavon-jspdfex/variable-font'` is present. A single static file registers the normal weight only;
   bold text then falls back to it (pass `{ normal, bold }` for real bold).
 - `.woff2` sources need `import 'behavon-jspdfex/woff2'` (Node: automatic Brotli via node:zlib; browser: `installWoff2({ decodeBrotli })`).
-- Glyph fallback between families is automatic (cmap run splitter). CFF/.otf fonts are rejected (jsPDF limitation).
+- Glyph fallback between families is automatic (cmap run splitter); other families are downloaded only until every non-Latin character has a glyph. CFF/.otf fonts are rejected (jsPDF limitation).
 - `disposeFontCache()` frees font bytes kept for reuse across renders.
 
 ## Diagnostics
-- Overflows never throw; they are returned in `diagnostics` (`BOX_VERTICAL_OVERFLOW`, `HORIZONTAL_OVERFLOW`, `UNBREAKABLE_OVERFLOW`, …)
-  with `page`, `overflowPx`, `nodePath` and the JSX source location. `flags: ['overflow']` paints a red 2px border, a 10% red fill and a label badge on every overflowing node; `['section','slot','leaf']` paint wireframes.
+- Overflows do not throw (unless `strictLayout: true`); they are returned in `diagnostics` (`BOX_VERTICAL_OVERFLOW`, `HORIZONTAL_OVERFLOW`, `UNBREAKABLE_OVERFLOW`, …) with `page`, `overflowPx`, `nodePath` and the JSX source location; a Table whose px columns add up to more than its width reports `HORIZONTAL_OVERFLOW` (a landscape page is still 1200 virtual px wide)
+- Each diagnostic has `severity`: overflows are `'error'`; `HEADING_SEPARATED` (a page ends with an `avoidBreakAfter` heading and its content starts on the next page) is `'warning'`, and so is `TABLE_ROTATE_IN_COLUMNS` (a `<Table rotate>` that is not a direct child of a single-column Flow is drawn unturned). `hasOverflow` and `strictLayout` count only `'error'`.
+- `diagnostic.page` inside a Flow is the page the node lands on (split Col/Section/Table: the page of that child or row).
+- `flags: ['overflow']` paints a red 2px border, a 10% red fill and a label badge on every overflowing node; `['section','slot','leaf']` paint wireframes.
   Flags are applied in the paint pass only, so they have no effect in `measurePdf`.
 
 ## Recipes
 - KPI card: `<Col flex={1} p={16} border="1 solid border" radius={10} gap={8}><Text size={11} color="muted">p95</Text><Text size={26} bold>142 ms</Text><Sparkline data={trend} h={34}/></Col>`
 - Report = `<Document><Page …cover/TOC…/><Flow header footer watermark><Section bookmark>…</Section><Table autoPageBreak …/></Flow></Document>`
-- Put large tables and cards directly under `<Flow>` (not inside a keepTogether box) so they can split across pages.
+- Put large tables and cards directly under `<Flow>` (not inside a keepTogether box) so they can split across pages. Table and Section split by default; a Col card needs `breakPolicy="split"`.
 - JSON templates: nodes are plain `{ type, props, children }` objects; `JSON.parse` output renders as-is (no functions in props).
-- Worker: build the tree inside the worker and `postMessage(bytes, [bytes.buffer])`; use `'preset-ko'` or an explicit config instead of `'from-page'`.
+- Worker: build the tree inside the worker and `postMessage(bytes, [bytes.buffer])`; use `'preset-ko'` or an explicit config instead of `'from-page'`. A raster `<Svg>` cannot be decoded inside a worker (Chromium rejects SVG blobs in `createImageBitmap`, no `Image`): pass an `svgAdapter` that rasterizes on the page, or keep SVGs vector.

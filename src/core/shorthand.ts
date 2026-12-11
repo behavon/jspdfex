@@ -157,6 +157,8 @@ export function parseTracks(spec: GridTrackSpec): Track[] {
     return Array.from({ length: spec }, () => ({ kind: 'fr', value: 1 }) as Track);
   }
   if (Array.isArray(spec)) {
+    // 빈 배열은 열이 0개다: Grid는 자식을 0개씩 묶다가 끝나지 않고, Flow·MultiCol은 원인과 무관한 오류를 낸다
+    if (spec.length === 0) throw new Error('behavon-jspdfex: empty track spec []');
     return spec.map((t) => (typeof t === 'number' ? ({ kind: 'px', value: t } as Track) : parseTrackToken(t)));
   }
   const tracks: Track[] = [];

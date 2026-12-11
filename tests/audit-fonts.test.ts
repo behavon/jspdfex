@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  Document, Page, Text, WebFontManager, unpackWoff, toTrueType, detectFontFormat, isVariableFont,
+  Document, Page, Text, WebFontManager, unpackWoff, toTrueType, detectFontFormat, isVariableFont, registerWoff2Unpacker,
   styleKeyOf, parseUnicodeRange, parseFontFaceSrc, scanPageFontFaces, fromPageConfig,
   type DocumentLike, type StyleSheetLike, type CssRuleLike,
 } from 'behavon-jspdfex';
@@ -713,6 +713,63 @@ describe('(e) WebFontManager 스타일 폴백', () => {
     b.dispose();
     expect(fb.map((f) => f.style)).toEqual(['semibold']);
     expect(fa.map((f) => f.style)).toEqual(['semibold']);
+  });
+
+  it('폰트 형식이 아닌 200 응답은 CacheStorage에 넣지 않는다 (BUG-003)', async () => {
+    const store = new Map<string, Response>();
+    const cache = { match: async (u: string) => store.get(u)?.clone(), put: async (u: string, r: Response) => void store.set(u, r) };
+    let body: Uint8Array = new TextEncoder().encode('<html><body>temporarily unavailable</body></html>');
+    vi.stubGlobal('caches', { open: async () => cache });
+    vi.stubGlobal('fetch', async () => new Response(body as BodyInit, { status: 200 }));
+    try {
+      const cfg = { families: { Syn: 'https://fonts.invalid/syn.ttf' }, cacheStorageName: 'audit-bug-003' };
+      const mgr = new WebFontManager();
+      await expect(mgr.load(cfg, [{ family: 'Syn', style: 'normal' }])).rejects.toThrow(/unknown font format/);
+      expect(store.size).toBe(0);
+      // 서버가 고쳐지면 같은 URL이 바로 된다
+      body = TTF;
+      const fonts = await mgr.load(cfg, [{ family: 'Syn', style: 'normal' }]);
+      expect(fonts.map((f) => f.style)).toEqual(['normal']);
+      expect(store.size).toBe(1);
+      mgr.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('Uint8Array 소스의 글꼴은 관리자가 강하게 잡지 않는다: 같은 객체는 재사용하고, 새 객체가 와도 쌓이지 않는다 (BUG-018)', async () => {
+    const mgr = new WebFontManager();
+    const use = [{ family: 'Syn', style: 'normal' }];
+    const a = TTF.slice();
+    const [fa1] = await mgr.load({ families: { Syn: a } }, use);
+    const [fa2] = await mgr.load({ families: { Syn: a } }, use);
+    expect(fa2).toBe(fa1);
+    // 요청마다 새 Uint8Array를 만드는 서버: 글꼴은 그 바이트 객체에만 묶이고 관리자의 Map에는 남지 않는다
+    for (let i = 0; i < 5; i++) await mgr.load({ families: { Syn: TTF.slice() } }, use);
+    const strong = (mgr as unknown as { loaded: Map<string, unknown> }).loaded;
+    expect(strong.size).toBe(0);
+    expect(mgr.loadedKeys).toEqual(['Syn::normal']);
+    // dispose는 바이트 소스 캐시도 비운다: 같은 객체로 다시 부르면 새로 만든다
+    mgr.dispose();
+    expect(mgr.loadedKeys).toEqual([]);
+    const [fa3] = await mgr.load({ families: { Syn: a } }, use);
+    expect(fa3).not.toBe(fa1);
+    mgr.dispose();
+  });
+
+  it('Uint8Array 소스의 실패는 캐시하지 않는다: 언패커를 꽂은 뒤 같은 객체로 다시 된다 (BUG-019)', async () => {
+    const woff2 = fx('pretendard-sub.woff2');
+    const cfg = { families: { Syn: woff2 } };
+    const mgr = new WebFontManager();
+    registerWoff2Unpacker(null);
+    try {
+      await expect(mgr.load(cfg, [{ family: 'Syn', style: 'normal' }])).rejects.toThrow();
+    } finally {
+      registerWoff2Unpacker((b) => unpackWoff2(b, { decodeBrotli: brotli }));
+    }
+    const fonts = await mgr.load(cfg, [{ family: 'Syn', style: 'normal' }]);
+    expect(fonts.map((f) => f.style)).toEqual(['normal']);
+    mgr.dispose();
   });
 });
 

@@ -10,7 +10,7 @@
 
 ## 무엇인가요
 
-behavon-jspdfex는 PDF용 레이아웃 엔진입니다. 웹 페이지를 HTML로 적듯이 문서를 노드 트리로 적으면, behavon-jspdfex가 트리를 측정하고 배치해서 벡터 PDF를 씁니다. 노드는 페이지, 상자, 글 한 덩어리 같은 구성 단위 하나를 말합니다. 트리는 React로 알려진 태그 문법인 JSX로 쓰지만, React 자체는 관여하지 않고 브라우저 DOM도 없습니다. 트리의 모든 크기는 px(behavon-jspdfex의 가상 픽셀. [크기와 간격](./09-sizes-and-spacing.md)을 보세요) 단위이므로, 같은 트리가 A4에도 Letter에도 꽉 차게 들어갑니다.
+behavon-jspdfex는 PDF용 레이아웃 엔진입니다. 웹 페이지를 HTML로 적듯이 문서를 노드 트리로 적으면, behavon-jspdfex가 트리를 측정하고 배치해서 벡터 PDF를 씁니다. 노드는 페이지, 상자, 글 한 덩어리 같은 구성 단위 하나를 말합니다. 트리는 React에서 익숙한 태그 문법인 JSX로 쓰지만, React 자체는 관여하지 않고 브라우저 DOM도 없습니다. 트리의 모든 크기는 px(behavon-jspdfex의 가상 픽셀. [크기와 간격](./09-sizes-and-spacing.md)을 보세요) 단위이므로, 같은 트리가 A4에도 Letter에도 꽉 차게 들어갑니다.
 
 패키지는 ESM 전용이고 jsPDF에 의존하므로 jsPDF를 함께 설치합니다.
 

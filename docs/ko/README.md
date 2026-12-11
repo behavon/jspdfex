@@ -18,7 +18,7 @@ behavon-jspdfex는 JSX나 일반 함수 호출로 쓴 노드 트리를 벡터 PD
 | 04 | [Section과 북마크](./04-section-and-bookmarks.md) | PDF 뷰어의 북마크 패널과 문서 안 링크 |
 | 05 | [페이지 나누기](./05-page-break.md) | 강제로 넘기기, 함께 두기, 카드를 여러 페이지로 나누기 |
 | 06 | [목차](./06-table-of-contents.md) | 페이지 번호가 자동으로 채워지는 목차 페이지 |
-| 07 | [다단](./07-multi-column.md) | 신문처럼 여러 단으로 흐르는 본문과 전체 폭 블록 |
+| 07 | [다단](./07-multi-column.md) | 신문처럼 여러 단으로 흐르는 본문과 전체 너비 블록 |
 
 ### 레이아웃
 
@@ -26,7 +26,7 @@ behavon-jspdfex는 JSX나 일반 함수 호출로 쓴 노드 트리를 벡터 PD
 | --- | --- | --- |
 | 08 | [Col과 Row](./08-col-and-row.md) | 자식을 세로·가로로 쌓기, 간격, 정렬, 유연한 크기 |
 | 09 | [크기와 간격](./09-sizes-and-spacing.md) | behavon-jspdfex의 "px"가 뜻하는 것, 용지로 바뀌는 방식, 너비·높이·안쪽 여백 단축 표기 |
-| 10 | [배경, 테두리, 둥근 모서리](./10-background-border-radius.md) | 색, 그라디언트, 테두리, 둥근 모서리, 잘라내기 |
+| 10 | [배경·테두리·반경](./10-background-border-radius.md) | 색, 그라디언트, 테두리, 둥근 모서리, 잘라내기 |
 | 11 | [Grid](./11-grid.md) | 고정·자동·비율 열을 한 컨테이너에 |
 | 12 | [ZBox와 Anchor](./12-zbox-and-anchor.md) | 자식을 겹쳐 놓고 모서리에 붙이기 |
 
@@ -42,9 +42,10 @@ behavon-jspdfex는 JSX나 일반 함수 호출로 쓴 노드 트리를 벡터 PD
 
 | # | 문서 | 배우는 것 |
 | --- | --- | --- |
-| 16 | [Table](./16-table.md) | 열, 너비, 줄무늬 행, 머리글 반복, 합계 행, 조건부 색, 어떤 노드든 들어가는 셀 |
+| 16 | [Table](./16-table.md) | 열, 너비, 줄무늬 행, 머리글 반복, 푸터 행, 조건부 색, 어떤 노드든 들어가는 셀 |
 | 17 | [Sparkline](./17-sparkline.md) | 숫자 배열로 그리는 작은 추세선 |
-| 18 | [ProgressBar](./18-progress-bar.md) | 색 구간으로 나뉜 막대와 라벨 |
+| 18 | [ProgressBar](./18-progress-bar.md) | 색 구간으로 나뉜 막대와 선택적 라벨 |
+| 42 | [Chart.js](./42-chartjs.md) | Chart.js 캔버스를 PNG 바이트로 캡처해 `Image`로 넣기 |
 
 ### 미디어와 직접 그리기
 
@@ -76,7 +77,7 @@ behavon-jspdfex는 JSX나 일반 함수 호출로 쓴 노드 트리를 벡터 PD
 
 | # | 문서 | 배우는 것 |
 | --- | --- | --- |
-| 30 | [테마와 색](./30-theme-and-colors.md) | 색 토큰, `색/투명도` 표기, 프리셋 테마, 직접 만드는 테마 |
+| 30 | [테마와 색](./30-theme-and-colors.md) | 색 토큰, `색/불투명도` 표기, 프리셋 테마, 직접 만드는 테마 |
 | 31 | [넘침 진단](./31-overflow-diagnostics.md) | 무엇이 어디서 들어가지 않았는지 알아내기 |
 | 32 | [디버그 플래그](./32-debug-flags.md) | 모든 상자를 보여 주는 와이어프레임 |
 | 33 | [출력 필터](./33-output-filters.md) | 일부 페이지만 렌더링하거나 태그된 노드 숨기기 |
@@ -92,23 +93,24 @@ behavon-jspdfex는 JSX나 일반 함수 호출로 쓴 노드 트리를 벡터 PD
 | 38 | [JSON 템플릿](./38-json-templates.md) | 문서를 데이터로 저장했다가 나중에 채우기 |
 | 39 | [JSX 없는 DSL](./39-dsl-without-jsx.md) | 같은 문서를 일반 `.ts` 파일로 쓰기 |
 
-### React와 behavon
+### Behavon과 React
 
 이 두 문서는 화면에 React를, 상태에 [behavon](https://github.com/behavon/behavon)을 씁니다. 둘 다 behavon-jspdfex의 의존성이 아닙니다. 예제는 [`examples/react-behavon/`](../../examples/react-behavon/)에 있고 `npm run examples:react`로 실행합니다.
 
 | # | 문서 | 배우는 것 |
 | --- | --- | --- |
-| 40 | [React + behavon playground](./40-react-behavon-playground.md) | 상태를 behavon Model에 두는 React 화면. 바뀔 때마다 PDF를 다시 렌더링하고 이전 렌더는 취소 |
-| 41 | [Worker render and 50× bench with behavon](./41-react-behavon-worker-bench.md) | behavon Resource가 소유하는 Web Worker, 한 번 또는 50회 연속 렌더, Stop 버튼 |
+| 40 | [React 플레이그라운드](./40-react-behavon-playground.md) | 상태를 behavon Model에 두는 React 화면. 바뀔 때마다 PDF를 다시 렌더링하고 이전 렌더는 취소 |
+| 41 | [Worker 렌더와 50회 벤치](./41-react-behavon-worker-bench.md) | behavon Resource가 소유하는 Web Worker, 한 번 또는 50회 연속 렌더, Stop 버튼 |
 
 ### 부록
 
+- [공개 폰트 영어 시험지](./csat-english.md): 폰트를 함께 보관하는 A3 3쪽 예제와 개별 Node 렌더 명령.
 - [예제 카탈로그](./examples-catalog.md): `examples/` 아래의 큰 기능 예제, 쇼케이스, 샘플 문서.
 - [매뉴얼 스타일 가이드](../STYLE-GUIDE.md): 이 문서들을 고치는 사람을 위한 규칙.
 
 ## 예제 실행
 
-- `npm run playground`는 브라우저 플레이그라운드를 엽니다. 모든 가이드 예제가 번호 순서로 목록에 있습니다. **Language**로 영문·한국어를 바꿉니다.
+- `npm run playground`는 브라우저 플레이그라운드를 엽니다. 등록된 모든 가이드 예제(36, 37, 40, 41번 제외)가 자기 번호로 목록에 있습니다. **Language**로 영문·한국어를 바꿉니다.
 - `npm run examples:render`는 모든 예제를 Node에서 `examples/output/en/`과 `examples/output/ko/`에 렌더링하고 `examples/output/README.md`에 색인을 만듭니다.
 - 설치 없이 보려면: 렌더된 PDF와 플레이그라운드 두 개가 [behavon.github.io/jspdfex](https://behavon.github.io/jspdfex/)에 올라가 있습니다.
-- `npm run examples:react`는 React + behavon 예제(40·41번 문서)를 5174 포트에서 엽니다.
+- `npm run examples:react`는 Behavon + React 예제(40·41번 문서)를 5174 포트에서 엽니다.

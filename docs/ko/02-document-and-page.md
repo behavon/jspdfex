@@ -59,7 +59,7 @@ await downloadPdf(<Cover />, 'cover.pdf');
 
 7. **`designWidth`로 배율을 바꿉니다.** 모든 px 값은 용지 너비에 대응하는 디자인 너비를 기준으로 재며, 기본값은 1200입니다. `designWidth`가 작으면 페이지의 모든 것이 커지고, 크면 작아집니다.
 
-8. **쌓인 자식을 정렬합니다.** `justify`는 자식 더미 전체를 페이지 아래쪽으로 옮깁니다. `"end"`는 맨 아래에 놓고 `"between"`은 전체 높이에 고르게 펼칩니다. `align`은 페이지보다 좁은 자식의 가로 위치를 정하고, 기본값 `"stretch"`는 자식을 전체 너비로 늘립니다.
+8. **쌓인 자식을 정렬합니다.** `justify`는 자식 더미의 세로 위치를 정합니다. `"end"`는 맨 아래에 놓고 `"between"`은 전체 높이에 고르게 펼칩니다. `align`은 페이지보다 좁은 자식의 가로 위치를 정하고, 기본값 `"stretch"`는 자식을 전체 너비로 늘립니다.
 
 ## 속성
 
@@ -89,16 +89,16 @@ await downloadPdf(<Cover />, 'cover.pdf');
 | `divider` | `string` | – | 모든 `gap` 가운데에 그리는 선. 예: `"0.5 solid border"`. |
 | `bg` | `string` | – | 용지 전체의 배경 색 또는 그라디언트. [배경·테두리·반경](./10-background-border-radius.md)을 보세요. |
 | `border`, `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | `string` | – | 용지 가장자리를 따르는 테두리. 예: `"1 solid border"`. |
-| `breakPolicy`, `boxBreak`, `span` | | | 받기는 하지만 페이지에서는 쓰이지 않습니다. `Flow` 안에서 의미가 있습니다. [페이지 나눔](./05-page-break.md)을 보세요. |
+| `breakPolicy`, `boxBreak`, `span` | | | 받기는 하지만 페이지에서는 쓰이지 않습니다. `Flow` 안에서 의미가 있습니다. [페이지 나누기](./05-page-break.md)을 보세요. |
 | `bookmark`, `link` | `string` | – | 이 페이지의 북마크 항목, 페이지 전체의 링크 대상. [Section과 북마크](./04-section-and-bookmarks.md)를 보세요. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
 
 ## 자주 하는 실수
 
-- **`PAGE_VERTICAL_OVERFLOW` 경고가 나고 내용 아래쪽이 잘립니다.** 자식이 용지에서 안쪽 여백을 뺀 높이보다 큽니다. `Page`는 페이지를 더하지 않습니다. 내용을 줄이거나 `p`를 줄이거나 `Flow`로 바꾸세요.
+- **진단에 `PAGE_VERTICAL_OVERFLOW` 오류가 나고 내용 아래쪽이 잘립니다.** 자식이 용지에서 안쪽 여백을 뺀 높이보다 큽니다. `Page`는 페이지를 더하지 않습니다. 내용을 줄이거나 `p`를 줄이거나 `Flow`로 바꾸세요.
 - **`<Document> children must be <Page> or <Flow>`가 납니다.** `Col`, `Text` 등 다른 노드가 `Document` 바로 아래에 있습니다. `Page`로 감싸세요.
 - **내용이 용지 가장자리에 붙습니다.** `p`가 없습니다. 페이지에는 기본 여백이 없으니 `p`를 주세요.
-- **`flex`를 준 자식이 페이지를 채우도록 늘어나지 않습니다.** `flex`는 높이가 고정된 상자 안에서만 공간을 나누고, 페이지에는 고정 높이가 없습니다. 페이지에 `justify`를 쓰거나 자식에 `h`를 직접 주세요.
+- **`flex`를 준 자식이 페이지를 채우도록 늘어나지 않습니다.** `flex`는 `h`를 명시한 상자 안에서만 공간을 나누며, `Page`는 용지 크기이지만 그런 상자로 치지 않습니다. 페이지에 `justify`를 쓰거나 자식에 `h`를 직접 주세요.
 - **A4에서는 맞는데 Letter에서 넘칩니다.** 디자인 너비가 용지 너비에 대응하므로 짧은 용지는 px 높이가 작습니다. [넘침 진단](./31-overflow-diagnostics.md)의 `measurePdf`로 두 용지를 모두 확인하세요.
 - **`[너비, 높이]` 용지의 크기가 다르게 나옵니다.** 숫자는 px가 아니라 렌더링 설정의 단위(바꾸지 않았다면 포인트)입니다.
 

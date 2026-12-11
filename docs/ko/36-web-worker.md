@@ -12,7 +12,7 @@
 
 Web Worker(웹 워커)는 브라우저가 별도 스레드에서 실행하는 스크립트입니다. 워커가 바쁜 동안에도 페이지가 있는 메인 스레드의 코드는 클릭과 스크롤에 계속 응답합니다. PDF 렌더링은 레이아웃, 글자 폭 측정, 폰트 삽입 같은 순수 계산입니다. 페이지가 많거나 표가 큰 리포트는 수백 밀리초가 걸리고, 메인 스레드에서는 그 시간이 멈춘 페이지로 보입니다.
 
-behavon-jspdfex는 렌더링에 DOM이 필요 없으므로 렌더링 전체를 워커로 옮길 수 있습니다. 패턴은 세 부분입니다. 페이지는 순수 데이터를 보내고, 워커는 노드 트리를 만들어 `renderPdfToBytes`를 호출하고, 워커는 결과 `Uint8Array`를 다시 보냅니다. 페이지 자체에 의존하는 옵션은 `downloadPdf`와 `webFonts: 'from-page'` 둘뿐이며, 이 둘만 바꾸면 됩니다.
+behavon-jspdfex는 렌더링에 DOM이 필요 없으므로 렌더링 전체를 워커로 옮길 수 있습니다. 패턴은 세 부분입니다. 페이지는 순수 데이터를 보내고, 워커는 노드 트리를 만들어 `renderPdfToBytes`를 호출하고, 워커는 결과 `Uint8Array`를 다시 보냅니다. 페이지에 의존해 바꿔야 하는 것은 `downloadPdf` 호출과 `webFonts: 'from-page'` 둘뿐입니다(래스터 SVG에는 페이지 브리지도 필요합니다. 아래를 보세요).
 
 워커는 "모듈 워커"(`type: 'module'`)이므로 다른 파일처럼 `behavon-jspdfex`에서 `import`할 수 있습니다.
 
@@ -25,7 +25,7 @@ import { Document, Page, Text, renderPdfToBytes } from 'behavon-jspdfex';
 self.onmessage = async (e: MessageEvent<{ title: string }>) => {
   const tree = Document({ title: e.data.title }, Page({ p: 48 }, Text({ size: 24, bold: true }, e.data.title)));
   const bytes = await renderPdfToBytes(tree, { webFonts: 'preset-ko' });
-  self.postMessage(bytes, [bytes.buffer]);
+  self.postMessage(bytes, { transfer: [bytes.buffer] });
 };
 ```
 
@@ -74,7 +74,7 @@ A4 한 페이지에 제목이 크고 굵게 찍히고, 페이지의 `<iframe>`�
 | `webFonts: 'preset-ko'` 또는 생략 | 렌더링 설정 | 예 | `fetch`로 내려받고 워커의 `caches`에 캐시합니다. |
 | `webFonts: { families }` | 렌더링 설정 | 예 | URL 또는 `Uint8Array` 바이트. 바이트는 페이지에서 보낼 수 있습니다. |
 | `webFonts: 'from-page'` | 렌더링 설정 | 아니오 | 페이지의 스타일시트가 필요해 오류를 냅니다. 예제는 `'preset-ko'`로 바꿉니다. |
-| `import 'behavon-jspdfex/woff2'` | 워커 | 디코더 필요 | 브라우저에는 Brotli가 없으므로 워커에서 `installWoff2({ decodeBrotli })`를 호출합니다. [WOFF2 애드온](./27-woff2-addon.md)을 보세요. |
+| `import 'behavon-jspdfex/woff2'` | 워커 | 디코더 필요 | 브라우저에는 Brotli가 없으므로 워커에서 `installWoff2({ decodeBrotli })`를 호출합니다. [woff2 애드온](./27-woff2-addon.md)을 보세요. |
 | `<Svg>` 래스터 폴백 | 렌더링 | 단독으로는 아니오 | 워커에 `OffscreenCanvas`는 있지만 SVG를 디코드할 수 없습니다. Chromium의 `createImageBitmap`은 SVG Blob을 거부하고 `Image`는 없습니다. 페이지에 그려 달라고 보내고 PNG를 돌려받는 `svgAdapter`를 넘기세요. 쇼케이스 워커가 그렇게 합니다([svg-raster-bridge.ts](../../examples/showcases/memory-stress-and-worker-bench/svg-raster-bridge.ts)). |
 | `postMessage(msg, [bytes.buffer])` | 워커 | 예 | 버퍼를 복사 없이 이전합니다. |
 | `type: 'module'` | `new Worker` | 필수 | 워커에서 `import`를 쓰게 합니다. Vite에서는 `worker: { format: 'es' }`도 설정합니다. |
@@ -101,4 +101,4 @@ A4 한 페이지에 제목이 크고 굵게 찍히고, 페이지의 `<iframe>`�
 - [Node (SSR)](./37-node-ssr.md): 서버에서 적용되는 같은 DOM 없는 규칙.
 - [JSON 템플릿](./38-json-templates.md): 문서 전체를 데이터로 워커에 보내는 방법.
 - [폰트 매니페스트](./26-font-manifest.md): 페이지 없이 동작하는 폰트 URL·바이트.
-- [WOFF2 애드온](./27-woff2-addon.md): 브라우저에서 Brotli 디코더를 넣는 법.
+- [woff2 애드온](./27-woff2-addon.md): 브라우저에서 Brotli 디코더를 넣는 법.

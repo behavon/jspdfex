@@ -1,0 +1,69 @@
+{
+  "nanumRevision": "f12cf9db03e887b61a34ead809ec1b632bd013b5",
+  "liberationVersion": "2.1.5",
+  "liberationArchive": {
+    "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+    "sha256": "7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0"
+  },
+  "files": [
+    {
+      "path": "nanum-myeongjo/NanumMyeongjo-Regular.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/f12cf9db03e887b61a34ead809ec1b632bd013b5/ofl/nanummyeongjo/NanumMyeongjo-Regular.ttf",
+      "bytes": 3058408,
+      "sha256": "7ed9e8653a8ed04285d51dc343ffea6eb3d9c73afc27383ea8929ee4ffd03205"
+    },
+    {
+      "path": "nanum-myeongjo/NanumMyeongjo-Bold.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/f12cf9db03e887b61a34ead809ec1b632bd013b5/ofl/nanummyeongjo/NanumMyeongjo-Bold.ttf",
+      "bytes": 3074720,
+      "sha256": "bc9ed8e60d93fe6db054b8fb988481b625f2eef8cb2317ad0e9834681b8fe3f3"
+    },
+    {
+      "path": "nanum-myeongjo/NanumMyeongjo-ExtraBold.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/f12cf9db03e887b61a34ead809ec1b632bd013b5/ofl/nanummyeongjo/NanumMyeongjo-ExtraBold.ttf",
+      "bytes": 3180888,
+      "sha256": "60c0077fce069ba90ae97c0a3679f6eb3712e0ca637bdd0c15b72d335ec46db7"
+    },
+    {
+      "path": "nanum-myeongjo/OFL.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/f12cf9db03e887b61a34ead809ec1b632bd013b5/ofl/nanummyeongjo/OFL.txt",
+      "bytes": 4497,
+      "sha256": "8eb1c1019fe7fe6d0b6e7d7bbbba1d9cbdd969d8c5f26455708f6cfb8a77284c"
+    },
+    {
+      "path": "liberation-serif/LiberationSerif-Regular.ttf",
+      "archiveMember": "liberation-fonts-ttf-2.1.5/LiberationSerif-Regular.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "bytes": 393576,
+      "sha256": "058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74"
+    },
+    {
+      "path": "liberation-serif/LiberationSerif-Bold.ttf",
+      "archiveMember": "liberation-fonts-ttf-2.1.5/LiberationSerif-Bold.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "bytes": 370096,
+      "sha256": "d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce"
+    },
+    {
+      "path": "liberation-serif/LiberationSerif-Italic.ttf",
+      "archiveMember": "liberation-fonts-ttf-2.1.5/LiberationSerif-Italic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "bytes": 375632,
+      "sha256": "0e3dea9f8d613e006ccfa62201f33e265d19167bd0907725c3e145368b04fc2e"
+    },
+    {
+      "path": "liberation-serif/LiberationSerif-BoldItalic.ttf",
+      "archiveMember": "liberation-fonts-ttf-2.1.5/LiberationSerif-BoldItalic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "bytes": 376772,
+      "sha256": "f17db8af71e24d2066b587546021d4f0b296be389512b658dec3c09affeb11a7"
+    },
+    {
+      "path": "liberation-serif/LICENSE",
+      "archiveMember": "liberation-fonts-ttf-2.1.5/LICENSE",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "bytes": 4414,
+      "sha256": "93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b"
+    }
+  ]
+}

@@ -19,8 +19,16 @@ export interface FlowBlock {
   spanAll: boolean;
   /** 강제 페이지 전환 (PageBreak) */
   pageBreak: boolean;
-  /** 이 블록이 페이지 하단에 요구하는 각주 높이 */
+  /**
+   * 이 블록 안 각주의 높이 (정보용). 채우기 엔진(fillColumn·fillBand)은 이 값을 읽지 않는다.
+   * 각주 예약은 Flow 쪽 나누기(paginate)가 각주를 직접 모아서 한다.
+   */
   footnotesH: number;
+  /**
+   * 표 회전(`<Table rotate>`, 단일 단 Flow 직속): 늘 빈 쪽에서 시작하고 조각 하나가 쪽 하나를 차지한다.
+   * 조각 한도는 쪽 내용 높이가 아니라 FillOptions.rotatedAvail(쪽 내용 폭)이다.
+   */
+  rotated?: boolean;
 }
 
 export interface PlacedBlock {
@@ -51,7 +59,7 @@ export function sliceHeight(p: BreakParts, from: number, to: number, isFirst: bo
 }
 
 /** 블록의 최소 선두 높이 (avoidBreakAfter 판정용): 분할 가능하면 첫 항목까지, 아니면 전체 */
-function leadHeight(b: FlowBlock): number {
+export function leadHeight(b: FlowBlock): number {
   if (b.parts && b.parts.items.length > 0) return sliceHeight(b.parts, 0, 1, true, b.parts.items.length === 1);
   return b.h;
 }
@@ -78,6 +86,8 @@ export interface FillOptions {
   onForced?: (block: FlowBlock, measured: number, limit: number) => void;
   /** false면 이 단이 비어 있어도 '빈 페이지'가 아니므로 불가분 블록을 강제 배치하지 않고 다음 단/페이지로 넘긴다 (기본 true) */
   freshStart?: boolean;
+  /** 표 회전 블록의 조각 한도 (쪽 내용 폭). 없으면 남은 높이 */
+  rotatedAvail?: number;
 }
 
 /** 단 하나를 채운다. cursor부터 시작해 avail 높이 안에 블록(또는 조각)을 넣는다. */
@@ -104,12 +114,49 @@ export function fillColumn(blocks: readonly FlowBlock[], start: Cursor, avail: n
     const remaining = avail - y - g;
     const fresh = placed.length === 0 && opts.freshStart !== false;
 
+    if (b.rotated) {
+      // 표 회전: 빈 쪽에서만 시작하고, 조각 하나를 놓으면 쪽을 끝낸다 (앞뒤 블록과 한 쪽에 섞이지 않는다)
+      if (!fresh) break;
+      const limit = opts.rotatedAvail ?? remaining;
+      let slice: NodeSlice | null = null;
+      const p = b.parts;
+      if (p && p.items.length > 0) {
+        const isFirst = cur.from === 0;
+        let to = cur.from;
+        for (let k = cur.from + 1; k <= p.items.length; k++) {
+          if (sliceHeight(p, cur.from, k, isFirst, k === p.items.length) <= limit + EPS) to = k;
+          else break;
+        }
+        if (to === cur.from) {
+          to = cur.from + 1;
+          forced++;
+          opts.onForced?.(b, sliceHeight(p, cur.from, to, isFirst, to === p.items.length), limit);
+        }
+        const isLast = to === p.items.length;
+        slice = { from: cur.from, to, isFirst, isLast };
+        if (isLast) {
+          cur.idx++;
+          cur.from = 0;
+        } else cur.from = to;
+      } else {
+        if (b.h > limit + EPS) {
+          forced++;
+          opts.onForced?.(b, b.h, limit);
+        }
+        cur.idx++;
+        cur.from = 0;
+      }
+      placed.push({ block: b, slice, y: y + g, h: remaining });
+      y = avail;
+      break;
+    }
+
     if (cur.from === 0) {
       // 새 블록
       let whole = b.h;
       if (b.policy === 'avoidBreakAfter') {
         const next = blocks[cur.idx + 1];
-        if (next && !next.spanAll && !next.pageBreak) whole = b.h + opts.gap + leadHeight(next);
+        if (next && !next.spanAll && !next.pageBreak && !next.rotated) whole = b.h + opts.gap + leadHeight(next);
       }
       if (whole <= remaining + EPS) {
         placed.push({ block: b, slice: null, y: y + g, h: b.h });
@@ -267,7 +314,7 @@ export function isSpanAll(node: PdfNode): boolean {
 }
 
 /** 측정이 끝난 노드에서 FlowBlock을 만든다. */
-export function makeBlock(node: PdfNode, h: number, parts: BreakParts | null, footnotesH: number, ctx: PdfRenderContext): FlowBlock {
+export function makeBlock(node: PdfNode, h: number, parts: BreakParts | null, footnotesH: number, ctx: PdfRenderContext, rotated = false): FlowBlock {
   void ctx;
   const policy = policyOf(node);
   return {
@@ -278,5 +325,6 @@ export function makeBlock(node: PdfNode, h: number, parts: BreakParts | null, fo
     spanAll: isSpanAll(node),
     pageBreak: node.type === 'pagebreak',
     footnotesH,
+    rotated,
   };
 }

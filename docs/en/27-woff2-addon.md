@@ -1,6 +1,6 @@
 # woff2 add-on
 
-> `import 'behavon-jspdfex/woff2'` lets behavon-jspdfex read `.woff2` font files; Node needs nothing more, the browser also needs a Brotli decoder passed to `installWoff2`.
+> `import 'behavon-jspdfex/woff2'` lets behavon-jspdfex read `.woff2` font files; Node needs nothing more, while the browser also needs a Brotli decoder passed to `installWoff2`.
 
 **You will learn**
 
@@ -88,7 +88,7 @@ Run in Node, this writes one A4 page whose title and body line are Pretendard, t
 
 ## Common mistakes
 
-- **".woff2 needs the on-demand unpacker: add `import 'behavon-jspdfex/woff2'`".** The import is missing, or it sits in a file that runs after the render started. Add it at the top of the entry file that renders.
+- **".woff2 needs the on-demand unpacker: add `import 'behavon-jspdfex/woff2'`".** The import is missing, or it sits in a file that runs after the render started. Add it at the top of the entry file that renders. In Node the core also tries to load the add-on by itself when the package is installed, but a bundled browser build cannot, so always write the import.
 - **"no Brotli decoder in this runtime" in the browser.** The add-on is imported but has no decoder. Call `installWoff2({ decodeBrotli })` before rendering.
 - **Works on the main page, fails inside a Web Worker.** The worker did not import the add-on. Import it, and install the decoder, in the worker script.
 - **".woff2 unpack failed: TrueType Collections (ttcf) are not supported".** The file holds several fonts. Use a `.woff2` or `.ttf` that holds one font.
@@ -97,8 +97,8 @@ Run in Node, this writes one A4 page whose title and body line are Pretendard, t
 ## Try it
 
 - Example file: [examples/guide/27-woff2-addon.tsx](../../examples/guide/27-woff2-addon.tsx)
-- Playground: run `npm run playground` and choose **27 · woff2 add-on** in the example list. Switch **Language** to compare English and Korean. In the browser the page draws only after a Brotli decoder has been installed, as in step 2.
-- Rendered PDF: run `npm run examples:render` and open `examples/output/en/guide-27-woff2-addon.pdf` (or `ko/`).
+- Playground: run `npm run playground` and choose **27 · woff2 add-on** in the example list. Switch **Language** to compare English and Korean. In the browser the page draws only after a Brotli decoder has been installed, as in step 2. The playground does not install one, so there this example shows the unpacker error; open the rendered PDF below to see the result.
+- Rendered PDF: run `npm run examples:render` and open `examples/output/en/guide-27-woff2-addon.pdf` (or `ko/`). That render replaces the font settings with the Korean preset (`examples/render-all.ts`), so it shows the layout, not the `.woff2` files.
 
 ## Related
 

@@ -134,12 +134,12 @@ describe('instanceVariableFont', () => {
     const out = instanceVariableFont(VAR, { wght: 700 });
     const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
     const n = dv.getUint16(4);
+    const weights: number[] = [];
     for (let i = 0; i < n; i++) {
       const d = 12 + i * 16;
-      if (String.fromCharCode(out[d]!, out[d + 1]!, out[d + 2]!, out[d + 3]!) === 'OS/2') {
-        expect(dv.getUint16(dv.getUint32(d + 8) + 4)).toBe(700);
-      }
+      if (String.fromCharCode(out[d]!, out[d + 1]!, out[d + 2]!, out[d + 3]!) === 'OS/2') weights.push(dv.getUint16(dv.getUint32(d + 8) + 4));
     }
+    expect(weights).toEqual([700]);
   });
 
   it('fvar가 없는 정적 폰트는 그대로 돌려준다', () => {

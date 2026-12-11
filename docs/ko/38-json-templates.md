@@ -10,7 +10,7 @@
 
 ## 무엇인가요
 
-JSX로 쓴 모든 태그는 필드가 셋인 객체 하나가 됩니다. `type`은 `"text"`나 `"col"` 같은 소문자 노드 이름, `props`는 속성, `children`은 노드나 문자열의 배열입니다. 그 외에는 아무것도 저장되지 않으므로, 함수인 속성이 없는 한 `JSON.stringify`와 `JSON.parse`로 트리를 손실 없이 왕복할 수 있습니다.
+JSX로 쓴 모든 태그는 필드가 셋인 객체 하나가 됩니다. `type`은 `"text"`나 `"col"` 같은 소문자 노드 이름, `props`는 속성, `children`은 노드나 문자열의 배열입니다. (개발 빌드에서는 JSX 런타임이 파일과 줄을 담은 넷째 필드 `source`를 더하며, 이것도 평범한 데이터입니다.) 그러므로 함수나 바이트(`Uint8Array`)인 속성이 없는 한 `JSON.stringify`와 `JSON.parse`로 트리를 손실 없이 왕복할 수 있습니다.
 
 그래서 문서가 곧 템플릿이 됩니다. 데이터베이스나 파일에 두고, 개발자가 아닌 사람이 문구를 고치고, 렌더링 시점에 `{{자리표시자}}`를 데이터로 채울 수 있습니다. 렌더러는 트리가 JSX에서 왔는지, 함수 형태에서 왔는지, `JSON.parse`에서 왔는지 알지도 신경 쓰지도 않습니다. 템플릿은 문자열이므로 Web Worker로 보낼 수도 있습니다.
 
@@ -65,7 +65,7 @@ A4 한 페이지에 "거래명세서"가 크고 굵게 찍히고, 그 아래 흐
 
 4. **숫자와 배열은 JSON 값 그대로 둡니다.** 바인딩되는 것은 문자열만이고, 숫자·불리언·배열은 손대지 않고 통과합니다. 표는 `{ "type": "table", "props": { "data": [...], "columns": [...] }, "children": [] }`입니다. 데이터 배열이 코드에서 올 때는 파싱 전에 `JSON.stringify(rows)`로 템플릿 문자열에 붙여 넣습니다.
 
-5. **JSX 트리를 왕복시킵니다.** `JSON.stringify(<Col>…</Col>)`는 저장할 수 있는 문자열을 주고, `JSON.parse`는 같은 PDF를 만드는 트리를 돌려줍니다. 사라지는 것은 함수 하나뿐입니다. `Flow`의 `header`, 표의 `cell`이나 `format`, 조건부 `color: (v) => …`, `Custom`의 `paint`는 `undefined`가 됩니다. 그런 페이지는 JSX로 두고, JSON 페이지를 같은 `Document` 안에 나란히 둡니다.
+5. **JSX 트리를 왕복시킵니다.** `JSON.stringify(<Col>…</Col>)`는 저장할 수 있는 문자열을 주고, `JSON.parse`는 같은 PDF를 만드는 트리를 돌려줍니다. 사라지는 것은 두 가지입니다. 함수: `Flow`의 `header`, 표의 `cell`이나 `format`, 조건부 `color: (v) => …`, `Custom`의 `paint`는 `undefined`가 됩니다. 바이트: `Uint8Array`로 준 `Image`의 `src`는 평범한 객체가 되고, 렌더링은 그 이유를 적은 오류로 멈춥니다. 그림은 data URL(`data:image/png;base64,…`)로 저장하세요. 그런 페이지는 JSX로 두고, JSON 페이지를 같은 `Document` 안에 나란히 둡니다.
 
 6. **렌더링 전에 검증합니다.** `isPdfNode(x)`는 세 필드 모양을 확인합니다. `walkNodes(tree, (node) => …)`는 모든 노드를 방문하므로, 예를 들어 템플릿이 쓰는 `type` 값을 나열할 수 있습니다. 렌더링은 모르는 `type`을 그 이름과 함께 거부하고, 루트가 `document`가 아니면 거부합니다.
 

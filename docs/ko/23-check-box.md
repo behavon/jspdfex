@@ -52,7 +52,7 @@ A4 한 페이지에 얇은 회색 테두리와 둥근 모서리의 18px 네모 �
    <CheckBox name="round" w={28} radius={14} />
    ```
 
-4. **모양과 상태를 바꿉니다.** `border`는 다른 박스의 테두리처럼 두께·스타일·색을 적은 문자열이고, `bg`는 네모 칸을 채웁니다. `readOnly`는 칸을 보여 주되 바꿀 수 없게 합니다. `required`는 양식 데이터에 필수 항목으로 표시합니다.
+4. **모양과 상태를 바꿉니다.** `border`는 다른 상자의 테두리처럼 두께·스타일·색을 적은 문자열이고, `bg`는 네모 칸을 채웁니다. `readOnly`는 칸을 보여 주되 바꿀 수 없게 합니다. `required`는 양식 데이터에 필수 항목으로 표시합니다.
 
    ```tsx
    <CheckBox name="styled" checked border="1.5 solid primary" bg="primary/8" />
@@ -74,19 +74,19 @@ A4 한 페이지에 얇은 회색 테두리와 둥근 모서리의 18px 네모 �
 
 ## 속성
 
-처음 열 줄은 `TextField`·`CheckBox`·`SelectField`가 공유하는 속성이며, 기본값은 `CheckBox`에 맞는 값입니다.
+처음 열 줄은 `TextField`·`CheckBox`·`SelectField`가 공유하는 속성이며, 표에 적힌 기본값은 `CheckBox`의 값입니다.
 
 | 속성 | 타입 | 기본값 | 하는 일 |
 | --- | --- | --- | --- |
 | `name` | `string` | 필수 | 필드 이름. 켜짐/꺼짐 상태가 저장되는 키입니다. 문서 안에서 하나씩 달라야 합니다. |
 | `h` | `number` | `w`와 같음 | px 단위 높이. 정사각형이면 생략합니다. |
 | `w` | `number` | `18` | px 단위 너비이자 네모 칸의 한 변 길이. |
-| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 박스의 `flex`와 같습니다. |
+| `flex` | `number` | – | `Row`·`Col` 안에서 남는 공간을 나눠 갖는 비율. 다른 상자의 `flex`와 같습니다. |
 | `fontSize` | `number` | 테마 본문 크기 | 뷰어가 그리는 체크 표시의 px 크기. |
 | `readOnly` | `boolean` | `false` | 칸을 보여 주되 바꿀 수 없게 합니다. |
 | `required` | `boolean` | `false` | 양식 데이터에 필수 항목으로 표시합니다. 일부 뷰어는 강조해 보여 줍니다. |
 | `border` | `string` | `'1 solid border'` | behavon-jspdfex가 그리는 테두리: `'두께 스타일 색'`. `'0'`이면 그리지 않습니다. |
-| `bg` | `string` | 없음 | behavon-jspdfex가 그리는 채움 색. 16진수 색이나 색 토큰에 `/투명도`를 붙일 수 있습니다. |
+| `bg` | `string` | 없음 | behavon-jspdfex가 그리는 채움 색. 16진수 색이나 색 토큰에 `/불투명도`를 붙일 수 있습니다. |
 | `radius` | `number` | `3` | px 단위 모서리 반경. 한 변의 절반이면 원이 됩니다. |
 | `checked` | `boolean` | `false` | 파일을 열었을 때 칸의 상태. |
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
@@ -96,7 +96,7 @@ A4 한 페이지에 얇은 회색 테두리와 둥근 모서리의 18px 네모 �
 - **라벨이 칸 옆이 아니라 아래에 놓입니다.** 칸과 `Text`가 세로로 쌓는 `Col`이나 `Page`의 바로 아래 자식이기 때문입니다. 둘을 `align="center"`인 `Row` 안에 넣으세요.
 - **여러 칸이 함께 켜지고 꺼집니다.** `name`이 같기 때문입니다. 데이터로 만든 이름처럼 칸마다 다른 이름을 주세요: `` name={`opt_${o.key}`} ``.
 - **칸이 직사각형입니다.** `h`에 `w`와 다른 값을 줬기 때문입니다. `h`를 빼세요. 기본값이 `w`입니다.
-- **클릭해도 아무 일이 없습니다.** `readOnly`가 켜져 있거나, 뷰어가 PDF 폼을 지원하지 않기 때문입니다. 브라우저 미리보기 썸네일이나 이미지 변환기는 정적인 네모만 보여 줍니다. Acrobat Reader, Chrome, Firefox, 미리보기에서 열어 보세요.
+- **클릭해도 아무 일이 없습니다.** `readOnly`가 켜져 있거나, 뷰어가 PDF 폼을 지원하지 않기 때문입니다. 브라우저 썸네일이나 이미지 변환기는 정적인 네모만 보여 줍니다. Acrobat Reader, Chrome, Firefox, macOS 미리보기(Preview)에서 열어 보세요.
 - **`unknown color` 오류가 납니다.** `border`나 `bg`에 `red` 같은 CSS 색 이름을 썼기 때문입니다. 16진수 색이나 색 토큰을 쓰세요: `"1 solid danger"`.
 
 ## 직접 해보기
@@ -111,4 +111,4 @@ A4 한 페이지에 얇은 회색 테두리와 둥근 모서리의 18px 네모 �
 - [SelectField](./24-select-field.md): 목록에서 고르는 폼 필드.
 - [Col과 Row](./08-col-and-row.md): `align="center"`인 `Row`가 칸과 라벨을 한 줄에 맞추는 방식.
 - [Grid](./11-grid.md): 체크박스 묶음을 여러 열로 배치하는 법.
-- [배경·테두리·반경](./10-background-border-radius.md): `border`와 `bg`에 쓰는 테두리 문자열과 `색/투명도` 표기.
+- [배경·테두리·반경](./10-background-border-radius.md): `border`와 `bg`에 쓰는 테두리 문자열과 `색/불투명도` 표기.

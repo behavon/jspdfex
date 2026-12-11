@@ -75,6 +75,7 @@ You get one A4 page with the sentence at the top, a small ¹ after "142 ms", and
 - **The page reports `PAGE_VERTICAL_OVERFLOW` after you add notes.** The note block took height from the body. Shorten the page or use a `Flow`, which moves content to the next page (see [Flow](./03-flow.md)).
 - **The note is not in the body size or color.** Notes always use the caption size and muted color. Change the look of single words with spans inside the `Footnote`; to change all notes, change the theme's caption size (see [Theme and colors](./30-theme-and-colors.md)).
 - **In a `Flow`, a note from a split table lands on the table's first page.** Only `Section` and `Col` distribute notes per page. For other split nodes all notes go to the first page of that node.
+- **A note in a text cut by `maxLines` does not appear.** When the number falls in the part that was cut, the note is not printed at the bottom of the page and takes no number. The next note gets that number.
 - **Numbers restart at 1 in the next render.** This is expected: numbering starts over every time a document is rendered.
 
 ## Try it

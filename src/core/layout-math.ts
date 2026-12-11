@@ -213,12 +213,14 @@ export function fitTextWithEllipsis(measure: (text: string) => number, text: str
   const ellipsisWidth = measure(ellipsis);
   if (ellipsisWidth >= maxWidth) return ellipsis;
   const availableWidth = maxWidth - ellipsisWidth;
+  // 코드포인트 단위로 자른다 (UTF-16 인덱스로 자르면 이모지 같은 서로게이트 쌍이 반으로 갈린다)
+  const chars = Array.from(text);
   let left = 0;
-  let right = text.length;
+  let right = chars.length;
   let result = '';
   while (left <= right) {
     const mid = Math.floor((left + right) / 2);
-    const candidate = text.substring(0, mid);
+    const candidate = chars.slice(0, mid).join('');
     if (measure(candidate) <= availableWidth) {
       result = candidate;
       left = mid + 1;

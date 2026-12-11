@@ -85,7 +85,7 @@ You get one A4 page with a bold title and a thin line. The PDF contains two font
 
 ## Common mistakes
 
-- **"variable font weights need the on-demand instancer: add `import 'behavon-jspdfex/variable-font'`".** The family is a single variable file and the import is missing. Add it at the top of the entry file that renders, or list static per-weight files instead.
+- **"variable font weights need the on-demand instancer: add `import 'behavon-jspdfex/variable-font'`".** The family is a single variable file and the import is missing. Add it at the top of the entry file that renders, or list static per-weight files instead. In Node the core also tries to load the add-on by itself when the package is installed, but a bundled browser build cannot, so always write the import.
 - **Every weight looks the same.** The family is given as an object (`{ normal: 'Variable.ttf' }`), so it is loaded as `normal` only. Give the file as a plain string or bytes.
 - **"missing glyf (CFF2 variable fonts are not supported)".** The variable font has CFF2 outlines. Use the TrueType build of the font.
 - **`weight={350}` is not lighter than regular.** Weights are mapped to five names first; 350 maps to `normal` 400. Use `weight={300}` or less for Light.
@@ -96,7 +96,7 @@ You get one A4 page with a bold title and a thin line. The PDF contains two font
 
 - Example file: [examples/guide/28-variable-font-addon.tsx](../../examples/guide/28-variable-font-addon.tsx)
 - Playground: run `npm run playground` and choose **28 · Variable font add-on** in the example list. Switch **Language** to compare English and Korean.
-- Rendered PDF: run `npm run examples:render` and open `examples/output/en/guide-28-variable-font-addon.pdf` (or `ko/`).
+- Rendered PDF: run `npm run examples:render` and open `examples/output/en/guide-28-variable-font-addon.pdf` (or `ko/`). That render replaces the font settings with the Korean preset (`examples/render-all.ts`), so it shows the layout, not the variable file.
 
 ## Related
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Col, Row, Document, Page, Text, TextField, CheckBox, SelectField, renderPdfToBytes, measurePdf } from 'behavon-jspdfex';
-import { latin1, RAW } from './helpers';
+import { latin1, RAW, makeProbe } from './helpers';
 
 const form = () =>
   Document(
@@ -25,5 +25,14 @@ describe('AcroForm 노드', () => {
     const { diagnostics, pageCount } = await measurePdf(form());
     expect(pageCount).toBe(1);
     expect(diagnostics).toEqual([]);
+    // 크기를 잰다: 높이 50 상자에 넣으면 필드 높이(40 + 40)와 간격이 넘침으로 보고된다
+    const probe = makeProbe();
+    const tight = Document({}, Page({ p: 0 }, Col({ h: 50, gap: 10 }, TextField({ name: 'a', h: 40 }), SelectField({ name: 'b', h: 40, options: ['x'] }), probe.box('painted'))));
+    const m = await measurePdf(tight, { onOverflow: () => {} });
+    expect(m.diagnostics[0]).toMatchObject({ code: 'BOX_VERTICAL_OVERFLOW', measuredSize: 120, limitSize: 50 });
+    // 필드를 추가하지 않는다: Paint 단계가 돌지 않는다 (필드는 paint에서만 만들어진다)
+    expect(probe.rects.size).toBe(0);
+    await renderPdfToBytes(tight, { ...RAW, onOverflow: () => {} });
+    expect(probe.rects.size).toBe(1);
   });
 });

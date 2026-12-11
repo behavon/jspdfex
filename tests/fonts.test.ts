@@ -1,7 +1,7 @@
 /**
  * 폰트 검증기 · WOFF 1.0 언패커 · WebFontManager (네트워크 없이: 합성 WOFF + 로컬 TTF)
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,9 +12,9 @@ import {
 import { latin1 } from './helpers';
 import { inBrowser } from './isolated';
 
-const LOCAL_TTF = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-Regular.ttf';
-const LOCAL_SEMIBOLD = 'C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font/Pretendard-SemiBold.ttf';
-const hasLocal = existsSync(LOCAL_TTF);
+/** 한글 글리프가 든 저장소 안 TTF (examples/assets/fonts, OFL). 저장소 밖 경로를 읽으면 다른 PC·CI에서 이 테스트들이 건너뛰어진다 */
+const KO_TTF = new URL('../examples/assets/fonts/nanum-myeongjo/NanumMyeongjo-Regular.ttf', import.meta.url);
+const KO_BOLD = new URL('../examples/assets/fonts/nanum-myeongjo/NanumMyeongjo-Bold.ttf', import.meta.url);
 
 /** 합성 sfnt: 두 테이블(head 54B, glyf 7B)로 4바이트 정렬과 압축 분기를 모두 검사 */
 function syntheticTtf(): Uint8Array {
@@ -128,6 +128,9 @@ describe('폰트 스캔 · 프리셋 결정', () => {
     expect(usage).toContainEqual({ family: 'Pretendard', style: 'bold' });
     expect(usage).toContainEqual({ family: 'Other', style: 'semibold' });
     expect(usage).toContainEqual({ family: 'Pretendard', style: 'normal' });
+    // "만": 쓰이지 않은 조합은 없다. hidden 노드는 이 스캔 전에 필터가 걷어 내므로(session.ts 0단계) 받은 트리는 그대로 센다
+    const keys = usage.map((u) => `${u.family}::${u.style}`).sort();
+    expect(keys).toEqual(['Other::semibold', 'Pretendard::bold', 'Pretendard::italic', 'Pretendard::normal']);
   });
 });
 
@@ -178,6 +181,27 @@ describe('WebFontManager (바이트 소스, 네트워크 없음)', () => {
   });
 });
 
+describe('회귀(REV-004): 측정 인스턴스에 앞 호출의 글꼴이 남지 않는다', () => {
+  it('앞 호출이 로드한 패밀리를 지금 호출(webFonts:false)이 참조해도 measurePdf와 렌더가 같은 글꼴로 잰다', async () => {
+    const ko = new Uint8Array(readFileSync(new URL('../examples/assets/fonts/nanum-myeongjo/NanumMyeongjo-Regular.ttf', import.meta.url)));
+    const tree = Document({}, Page({ p: 0 }, Col({ w: 300, h: 40 }, Text({ font: 'Ko', size: 20 }, 'WWWW mmmm '.repeat(60)))));
+    const heights = (d: { measuredSize: number }[]) => d.map((x) => Math.round(x.measuredSize));
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const withKo = await measurePdf(tree, { webFonts: { families: { Ko: ko } }, onOverflow: () => {} });
+      const measured = await measurePdf(tree, { webFonts: false, onOverflow: () => {} });
+      const rendered: number[] = [];
+      await renderPdfToBytes(tree, { webFonts: false, onOverflow: (d) => rendered.push(...heights(d)) });
+      expect(heights(measured.diagnostics)).toEqual(rendered);
+      // 대조: Ko로 잰 높이와는 다르다 (같으면 이 검사가 아무것도 보지 못한다)
+      expect(heights(withKo.diagnostics)).not.toEqual(rendered);
+    } finally {
+      console.warn = warn;
+    }
+  });
+});
+
 /** TrueType 사본에서 hmtx의 모든 advanceWidth를 두 배로 만든다 (체크섬은 고치지 않는다: jsPDF가 보지 않는다) */
 function widenAdvances(ttf: Uint8Array): Uint8Array {
   const out = Uint8Array.from(ttf);
@@ -195,25 +219,25 @@ function widenAdvances(ttf: Uint8Array): Uint8Array {
   return out;
 }
 
-describe.skipIf(!hasLocal)('WebFontManager + jsPDF (로컬 Pretendard)', () => {
-  const regular = () => new Uint8Array(readFileSync(LOCAL_TTF));
-  const semibold = () => new Uint8Array(readFileSync(LOCAL_SEMIBOLD));
+describe('WebFontManager + jsPDF (저장소 안 나눔명조 TTF)', () => {
+  const regular = () => new Uint8Array(readFileSync(KO_TTF));
+  const semibold = () => new Uint8Array(readFileSync(KO_BOLD));
 
   it('한글 Text가 /FontFile2 임베딩으로 출력되고 폭이 0보다 크다', async () => {
     const tree = Document({}, Page({ p: 0 }, Text({ size: 20 }, '안녕하세요 behavon-jspdfex'), Text({ semibold: true }, '세미볼드')));
     const bytes = await renderPdfToBytes(tree, {
-      webFonts: { families: { Pretendard: { normal: regular(), semibold: semibold() } } },
+      webFonts: { families: { NanumMyeongjo: { normal: regular(), semibold: semibold() } } },
       theme: undefined,
     });
     const text = latin1(bytes);
     expect(text).toContain('/FontFile2');
-    expect(text).toMatch(/\/BaseFont \/Pretendard/);
+    expect(text).toMatch(/\/BaseFont \/NanumMyeongjo/);
     // 두 웨이트가 모두 임베딩된다
     expect((text.match(/\/FontFile2/g) ?? []).length).toBe(2);
   });
 
   it('measurePdf는 측정 전용 인스턴스를 재사용해 두 번째 호출이 빠르다', async () => {
-    const cfg = { webFonts: { families: { Pretendard: regular() } } };
+    const cfg = { webFonts: { families: { NanumMyeongjo: regular() } } };
     const tree = Document({}, Page({ p: 0 }, Col({ h: 10 }, Text({ size: 30, w: 300 }, '긴 한글 문장이 여러 줄로 감싸져 높이를 넘깁니다 긴 한글 문장이 여러 줄로 감싸져 높이를 넘깁니다'))));
     const first = await measurePdf(tree, { ...cfg, onOverflow: () => {} });
     const t0 = performance.now();

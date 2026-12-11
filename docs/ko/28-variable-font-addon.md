@@ -85,7 +85,7 @@ A4 한 페이지에 굵은 제목과 가는 한 줄이 나옵니다. PDF에는 7
 
 ## 자주 하는 실수
 
-- **"variable font weights need the on-demand instancer: add `import 'behavon-jspdfex/variable-font'`"가 납니다.** 패밀리가 가변 파일 하나인데 import가 없습니다. 렌더링하는 진입 파일 맨 위에 더하거나, 대신 웨이트별 정적 파일을 나열하세요.
+- **"variable font weights need the on-demand instancer: add `import 'behavon-jspdfex/variable-font'`"가 납니다.** 패밀리가 가변 파일 하나인데 import가 없습니다. 렌더링하는 진입 파일 맨 위에 더하거나, 대신 웨이트별 정적 파일을 나열하세요. Node에서는 패키지가 설치돼 있으면 코어가 애드온을 스스로 불러오기도 하지만, 번들한 브라우저 빌드에서는 그러지 못하므로 import를 늘 적으세요.
 - **모든 웨이트가 같아 보입니다.** 패밀리를 객체(`{ normal: 'Variable.ttf' }`)로 줘서 `normal`로만 로드됐습니다. 파일을 문자열이나 바이트 그대로 주세요.
 - **"missing glyf (CFF2 variable fonts are not supported)"가 납니다.** 가변 폰트가 CFF2 윤곽선을 갖고 있습니다. 그 폰트의 TrueType 빌드를 쓰세요.
 - **`weight={350}`이 보통 굵기보다 가늘지 않습니다.** 굵기는 먼저 다섯 이름으로 바뀌며 350은 `normal` 400이 됩니다. Light에는 `weight={300}` 이하를 쓰세요.
@@ -96,7 +96,7 @@ A4 한 페이지에 굵은 제목과 가는 한 줄이 나옵니다. PDF에는 7
 
 - 예제 파일: [examples/guide/28-variable-font-addon.tsx](../../examples/guide/28-variable-font-addon.tsx)
 - 플레이그라운드: `npm run playground`를 실행하고 예제 목록에서 **28 · Variable font add-on**을 고릅니다. **Language**를 바꿔 영문판과 한국어판을 비교할 수 있습니다.
-- 렌더링된 PDF: `npm run examples:render`를 실행한 뒤 `examples/output/ko/guide-28-variable-font-addon.pdf`(또는 `en/`)를 엽니다.
+- 렌더링된 PDF: `npm run examples:render`를 실행한 뒤 `examples/output/ko/guide-28-variable-font-addon.pdf`(또는 `en/`)를 엽니다. 이 렌더는 글꼴 설정을 한글 프리셋으로 바꾸므로(`examples/render-all.ts`) 레이아웃만 보여 주고 가변 파일은 쓰지 않습니다.
 
 ## 관련 문서
 

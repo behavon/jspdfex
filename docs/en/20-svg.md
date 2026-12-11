@@ -47,11 +47,11 @@ You get one A4 page with a 120 px donut chart in the top-left corner of the cont
    <Svg src={donut} w={120} h={120} mode="vector" />
    ```
 
-3. **Know what vector mode draws.** Shapes `rect` (with `rx`/`ry`), `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `path` with every command (`M L H V C S Q T A Z`); groups `g` with `transform` (`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`); `fill`, `stroke`, `stroke-width`, `opacity`, `fill-opacity`, `stroke-opacity`, `stroke-dasharray`, also inside `style=""`; colors as `#rgb`, `#rrggbb`, `rgb()`, `rgba()`, `none`, `currentColor`, and common names. Not drawn: `<use>`, `<symbol>`, `<marker>`, CSS classes from `<style>`, `stroke-linecap`/`stroke-linejoin`. If your SVG needs them, flatten it or use `mode="raster"`.
+3. **Know what vector mode draws.** Shapes `rect` (with `rx`/`ry`), `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `path` with every command (`M L H V C S Q T A Z`); groups `g` with `transform` (`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`); `fill`, `stroke`, `stroke-width`, `opacity`, `fill-opacity`, `stroke-opacity`, `stroke-dasharray`, also inside `style=""`; colors as `#rgb`, `#rrggbb`, `rgb()`, `rgba()`, `none`, `currentColor`, and common names. An element with `display="none"` is not drawn, and neither are its children. `visibility="hidden"` hides the element; a child can show itself again with `visibility="visible"`. Not drawn: `<use>`, `<symbol>`, `<marker>`, CSS classes from `<style>`, `stroke-linecap`/`stroke-linejoin`. If your SVG needs them, flatten it or use `mode="raster"`.
 
 4. **Expect two approximations.** A `linearGradient` or `radialGradient` referenced with `url(#id)` is painted with the color of its first `<stop>` only. A `clip-path` is applied only when its `<clipPath>` contains exactly one `<rect>`; other clip shapes are ignored. `opacity` is kept.
 
-5. **Render text with a document font.** `<text>` with `x`, `y`, `font-size`, `font-weight`, `text-anchor` (`start`, `middle`, `end`), and `fill` becomes real PDF text. Its `font-family` is used only if that family is loaded in the document; otherwise the `fontFamily` prop, and then the document's default font. A `font-weight` of `bold` or 600 and up selects the bold style when the font has one.
+5. **Render text with a document font.** `<text>` with `x`, `y`, `font-size`, `font-weight`, `text-anchor` (`start`, `middle`, `end`), and `fill` becomes real PDF text. Its `font-family` is used only if that family is loaded in the document; otherwise the `fontFamily` prop, and then the document's default font. A `font-weight` of `bold` or 600 and up selects the bold style when the font has one. A `<tspan>` is drawn in source order and can have its own `font-weight` and `fill`. `x` and `y` on `<text>` or `<tspan>` start again at that position; `dx` and `dy` shift by that amount. With several values, as in `x="10 30 50"`, the nth value applies to the nth character, and a value on a `<tspan>` wins over one on the `<text>`. `text-anchor` is applied at each new start, using the full width of that chunk. `<textPath href="#id">` places the characters one by one along the `<path>` with that `id`. `startOffset` is a number or a `%` of the path length, and characters past the end of the path are not drawn.
 
    ```tsx
    <Svg src={chart} w={240} h={80} mode="vector" fontFamily="Pretendard" />
@@ -59,7 +59,7 @@ You get one A4 page with a 120 px donut chart in the top-left corner of the cont
 
 6. **Match the ratio of `w` and `h` to the `viewBox`.** The drawing is stretched separately in each direction, so a `viewBox="0 0 100 50"` at `w={200} h={50}` is squashed to half its height. Keep `w / h` equal to the viewBox ratio unless the stretch is what you want. If `w` is larger than the available width, `w` is reduced but `h` is not.
 
-7. **Use raster mode where a canvas exists.** In the browser and in a Web Worker, raster mode works with no setup; `pixelRatio` (default 2) sets how many pixels per px are painted. In Node there is no canvas, so a raster SVG throws unless you pass an `svgAdapter` to the render call, an object with `rasterize({ svg, widthPx, heightPx, pixelRatio })` that returns PNG bytes and a `reset()` method:
+7. **Use raster mode where SVG can be decoded.** On the browser main thread, raster mode works with no setup; `pixelRatio` (default 2) sets how many pixels per px are painted. A Web Worker can render vector SVG on its own, but a raster SVG needs an SVG decoder the worker may not have: Chromium's `createImageBitmap` rejects SVG blobs and a worker has no `Image`. Pass an `svgAdapter` that asks the page to rasterize ([Web Worker](./36-web-worker.md)). In Node there is no canvas, so a raster SVG throws unless you pass an `svgAdapter` to the render call, an object with `rasterize({ svg, widthPx, heightPx, pixelRatio })` that returns PNG bytes and a `reset()` method:
 
    ```tsx
    import { Resvg } from '@resvg/resvg-js';
@@ -86,6 +86,8 @@ You get one A4 page with a 120 px donut chart in the top-left corner of the cont
 | `label`, `id`, `flag`, `tag`, `hidden` | | | Shared by every node. See [Debug flags](./32-debug-flags.md) and [Output filters](./33-output-filters.md). |
 
 `svgAdapter` is not a prop of `Svg`; it is an option of the render call, used only by raster mode.
+
+Raster results are cached between renders (16 MB in total), separately for each `svgAdapter` object: the same SVG at the same size rendered with the same adapter object is not rasterized again, and a different adapter object never gets another adapter's picture. If the same adapter object starts producing different pictures (for example, you changed its options), call `clearSvgRasterCache()` or pass a new adapter object. The built-in adapter, used when you pass none, shares one cache. Requests that overlap on one built-in adapter (for example two renders running at once in the same worker) are drawn one after another.
 
 ## Common mistakes
 

@@ -4,10 +4,11 @@
  *   npm run examples:render                         (Node 기준값: examples/output/manifest.json)
  *   node scripts/browser-app-check.mjs [chromium] [firefox] [webkit]     (생략하면 셋 다)
  *
- * 서버는 스스로 띄운다: React + behavon 앱(vite dev, 5174), 일반 playground(vite build → preview, 4173).
+ * 서버는 스스로 띄운다: Behavon + React 앱(vite dev, 5174), 일반 playground(vite build → preview, 4173).
  * 단언(하나라도 어긋나면 종료 코드 1):
  *  - React playground · worker-bench · 일반 playground(메인 스레드·Worker): 모든 예제 × en/ko가 성공하고,
- *    페이지 수와 진단이 Node 기준값(manifest.json)과 같다. 진단은 examples/expected-diagnostics.json의 예제만 낸다.
+ *    페이지 수와 진단이 Node 기준값(manifest.json)과 같다. error 진단은 examples/expected-diagnostics.json의 예제만 낸다
+ *    (경고 진단은 manifest.json의 warningCodes로 걸러 실패로 세지 않는다).
  *    예외: BROWSER_REJECTS의 예제는 문서에 적힌 오류로 거부되어야 한다 (guide-27: Brotli 디코더 없음).
  *  - 일반 playground: Render → 미리보기 iframe이 blob: URL, Measure only → Size "(measure only)",
  *    Download → 내려받은 파일이 %PDF이고 Size "-" (downloadPdf는 크기를 돌려주지 않는다).
@@ -15,7 +16,12 @@
  *    Measure only + pages=11 → 오류 + Pages "-". 기본 예제(1쪽)에서 2-3·4+ → "`pages` filter selected no page".
  *  - 나머지 조작부(용지·단위·방향·테마·hideMode·excludeTypes·flags)는 값마다 성공.
  *  - worker-bench 50회 → "50 of 50", Stop → rejected "(stopped)"이고 오류 블록 없음. 일반 playground 50회 힙 벤치 → "50 runs".
- *  - 브라우저 console.error·pageerror·요청 실패 0건.
+ *  - 일반 playground 요청 순서(BUG-022): 느린 예제(04) 바로 뒤에 빠른 예제를 고르면 화면은 빠른 예제의 쪽수이고, 느린 쪽이 끝난 뒤에도 그대로다.
+ *    Worker 스크립트를 못 읽으면 "Worker failed"가 나오고 버튼이 풀리며, 다음 시도는 새 Worker로 성공한다.
+ *  - guide 36(BUG-023): 워커로 그리면 상태가 "… KB in … ms (worker)", 미리보기는 blob: URL.
+ *    Worker 스크립트를 못 읽으면 "Worker failed"가 나오고, 그 뒤에 버튼을 눌러도 버튼이 잠기지 않는다.
+ *  - 브라우저 console.error·pageerror·요청 실패 0건 (Worker 스크립트를 일부러 막은 화면은 세지 않는다).
+ *  STEPS=plainRace,guide36 처럼 주면 그 단계만 돈다 (스크립트 자체 점검용).
  * 결과: .check/app-<browser>.json, 내려받은 PDF: .check/app-pdfs/<browser>/<lang>/<id>.pdf (scripts/visual-compare.py가 Node 출력과 비교).
  */
 import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,6 +34,7 @@ const REPO = realpathSync.native(fileURLToPath(new URL('..', import.meta.url))).
 const CHECK = `${REPO}/.check`;
 const BROWSERS = process.argv.slice(2).length ? process.argv.slice(2) : ['chromium', 'firefox', 'webkit'];
 const LIMIT = Number(process.env.LIMIT ?? 0) || Infinity; // 예제 수 제한 (스크립트 자체 점검용)
+const STEPS = (process.env.STEPS ?? '').split(',').filter(Boolean); // 돌릴 단계 이름 (비우면 전부)
 
 const manifest = JSON.parse(readFileSync(`${REPO}/examples/output/manifest.json`, 'utf8'));
 const REF = new Map(manifest.map((e) => [`${e.id}|${e.lang}`, e]));
@@ -46,10 +53,12 @@ function expectReject(id, label, status, error) {
 }
 
 // ── 서버 ─────────────────────────────────────────────────────────────────────
+// HMR·파일 감시를 끈다: 검사 중에 저장소 파일이 바뀌면 vite가 페이지를 다시 읽어 선택(언어 등)이 기본값으로 돌아가고,
+// 그 뒤의 결과가 다른 언어 이름으로 기록된다 (BUG-002: ko 행에 en 쪽수 7이 기록됨).
 const reactServer = await createServer({
   configFile: `${REPO}/examples/react-behavon/vite.config.ts`,
   logLevel: 'warn',
-  server: { port: 5174, strictPort: true, open: false },
+  server: { port: 5174, strictPort: true, open: false, hmr: false, watch: null },
 });
 await reactServer.listen();
 await build({ configFile: `${REPO}/examples/playground/vite.config.ts`, logLevel: 'warn' });
@@ -81,7 +90,12 @@ function compareRef(label, id, lang, pages, diag) {
   const ref = REF.get(`${id}|${lang}`);
   if (!check(ref, label, `no Node reference for ${id} ${lang} (run npm run examples:render)`)) return;
   check(String(pages) === String(ref.pages), label, `pages ${pages} ≠ Node ${ref.pages}`);
-  if (typeof diag === 'string') check(diag === expectedCodes(id), label, `diagnostics "${diag}" ≠ expected "${expectedCodes(id)}"`);
+  if (typeof diag === 'string') {
+    // 경고(severity 'warning', 예: HEADING_SEPARATED)는 실패가 아니다: Node 기준값이 경고로 적은 코드를 빼고 expected와 대조한다
+    const warnings = new Set(ref.warningCodes ?? []);
+    const errors = diag.split(', ').filter((c) => c && !warnings.has(c)).join(', ');
+    check(errors === expectedCodes(id), label, `error diagnostics "${errors}" ≠ expected "${expectedCodes(id)}"`);
+  }
   else check(diag === ref.diagnostics, label, `diagnostics ${diag} ≠ Node ${ref.diagnostics}`);
 }
 /** 오류 블록이 있을 때만 첫 줄 (없는 요소를 textContent로 기다리면 30초 시간 초과) */
@@ -94,7 +108,7 @@ async function waitBadge(page, sel, timeout = 120_000) {
   return text(page.locator(sel));
 }
 
-// ── React + behavon: playground ──────────────────────────────────────────────
+// ── Behavon + React: playground ──────────────────────────────────────────────
 async function reactPlayground() {
   const page = await browser.newPage();
   watch(page, 'react-playground');
@@ -121,7 +135,7 @@ async function reactPlayground() {
   await page.close();
 }
 
-// ── React + behavon: worker-bench ────────────────────────────────────────────
+// ── Behavon + React: worker-bench ────────────────────────────────────────────
 async function workerBench() {
   const page = await browser.newPage();
   watch(page, 'worker-bench');
@@ -320,6 +334,97 @@ async function plainControls() {
   await page.close();
 }
 
+// ── 일반 playground: 겹친 요청의 순서 · Worker 오류 (BUG-022) ─────────────────
+async function plainRace() {
+  const SLOW = '04-page-flow-bookmarks-stamping';
+  const page = await openPlain('plain-race');
+  const fast = (await optionValues(page, '#example')).find((id) => id !== SLOW && REF.get(`${id}|en`)?.pages === 1);
+  const want = String(REF.get(`${fast}|en`)?.pages);
+  await settle(page, () => page.selectOption('#lang', 'en'));
+  // 느린 예제의 렌더를 1.5초 늦춰, 먼저 시작한 run()이 반드시 나중에 끝나게 한다.
+  // 이 훅이 없으면 두 run이 시작 순서대로 끝나 순서 검사(main.ts의 stale)를 꺼도 통과한다 (REV-006)
+  await page.evaluate((slow) => {
+    window.__playgroundBeforeRender = (id) => (id === slow ? new Promise((r) => setTimeout(r, 1500)) : Promise.resolve());
+  }, SLOW);
+  for (let round = 0; round < 3; round++) {
+    // 느린 예제의 run()이 끝나기 전에 빠른 예제의 run()을 시작한다: 두 change 이벤트를 한 작업 안에서 낸다
+    const r = await settle(page, () => page.evaluate(([slow, quick]) => {
+      const sel = document.getElementById('example');
+      for (const v of [slow, quick]) { sel.value = v; sel.dispatchEvent(new Event('change')); }
+    }, [SLOW, fast]));
+    check(r.status === 'fulfilled' && r.pages === want, `plain-race round ${round}`, `${r.status} Pages "${r.pages}" ≠ "${want}" (${fast})`);
+    // 느린 쪽이 나중에 끝나도 화면을 덮지 않는다
+    await page.waitForTimeout(3000);
+    const after = await text(page.locator('#pages-out'));
+    const disabled = await page.locator('#render').isDisabled();
+    results.push({ screen: 'plain-race', id: `round ${round}`, status: r.status, pages: r.pages, after });
+    check(after === want && !disabled, `plain-race round ${round} (after the slow run)`, `Pages "${after}" ≠ "${want}", render disabled=${disabled}`);
+  }
+  await page.close();
+
+  // Worker 스크립트를 못 읽는 화면. 일부러 낸 실패라 watch()를 걸지 않는다
+  const broken = await browser.newPage();
+  await broken.route(/\/assets\/worker-[^/]*\.js/, (route) => route.abort());
+  await broken.goto(`${PLAIN}/`);
+  await broken.locator('#example').waitFor({ timeout: 60_000 });
+  await broken.waitForFunction(() => !document.getElementById('render').disabled, null, { timeout: 180_000 });
+  await broken.click('#worker');
+  const failed = await broken.waitForFunction(() => /^Worker (failed|done|error)/.test(document.getElementById('benchOut')?.textContent ?? ''), null, { timeout: 60_000 }).then(() => true, () => false);
+  const out = await text(broken.locator('#benchOut'));
+  const locked = await broken.locator('#worker').isDisabled();
+  results.push({ screen: 'plain-race', id: 'worker script blocked', out: out.slice(0, 160), locked });
+  check(failed && out.startsWith('Worker failed') && !locked, 'plain-race worker script blocked', `"${out.slice(0, 120)}" worker button disabled=${locked}`);
+  // 막은 것을 풀면 다음 시도는 새 Worker로 성공한다
+  await broken.unroute(/\/assets\/worker-[^/]*\.js/);
+  await broken.click('#worker');
+  await broken.waitForFunction(() => /^Worker (done|error)/.test(document.getElementById('benchOut')?.textContent ?? ''), null, { timeout: 180_000 }).catch(() => {});
+  const retry = await text(broken.locator('#benchOut'));
+  results.push({ screen: 'plain-race', id: 'worker retry', out: retry.slice(0, 160) });
+  check(retry.startsWith('Worker done'), 'plain-race worker retry', `"${retry.slice(0, 120)}"`);
+  await broken.close();
+}
+
+// ── guide 36: Web Worker 예제 (BUG-023) ──────────────────────────────────────
+// 이 예제는 화면 파일이 없다(main.ts 머리 주석의 "Expected HTML"). 그 HTML을 여기서 만들어 React 앱의 vite dev 서버로 main.ts를 읽는다
+const GUIDE36_URL = `${REACT}/__guide36.html`;
+const GUIDE36_HTML = `<!doctype html><meta charset="utf-8"><button id="render">Render in Worker</button> <span id="status"></span>
+<iframe id="preview" style="width:100%;height:80vh"></iframe>
+<script type="module" src="/@fs/${REPO}/examples/guide/36-web-worker/main.ts"></script>`;
+async function openGuide36(blockWorker) {
+  const page = await browser.newPage();
+  if (!blockWorker) watch(page, 'guide36');
+  await page.route(GUIDE36_URL, (route) => route.fulfill({ contentType: 'text/html', body: GUIDE36_HTML }));
+  if (blockWorker) await page.route(/36-web-worker\/worker\.ts/, (route) => route.abort());
+  await page.goto(GUIDE36_URL);
+  await page.locator('#render').waitFor({ timeout: 60_000 });
+  return page;
+}
+async function guide36() {
+  const page = await openGuide36(false);
+  for (let round = 0; round < 2; round++) {
+    await page.evaluate(() => { document.getElementById('status').textContent = ''; });
+    await page.click('#render');
+    await page.waitForFunction(() => { const t = document.getElementById('status').textContent ?? ''; return t !== '' && !t.startsWith('Rendering'); }, null, { timeout: 180_000 }).catch(() => {});
+    const status = await text(page.locator('#status'));
+    const blob = await page.locator('#preview').evaluate((f) => f.src.startsWith('blob:'));
+    const locked = await page.locator('#render').isDisabled();
+    results.push({ screen: 'guide36', id: `render ${round}`, status, blob, locked });
+    check(/^[\d.]+ KB in \d+ ms \(worker\)$/.test(status) && blob && !locked, `guide36 render ${round}`, `status "${status}" blob=${blob} button disabled=${locked}`);
+  }
+  await page.close();
+
+  const broken = await openGuide36(true);
+  await broken.waitForFunction(() => (document.getElementById('status').textContent ?? '').startsWith('Worker failed'), null, { timeout: 60_000 }).catch(() => {});
+  const first = await text(broken.locator('#status'));
+  await broken.click('#render');
+  await broken.waitForTimeout(1000);
+  const second = await text(broken.locator('#status'));
+  const locked = await broken.locator('#render').isDisabled();
+  results.push({ screen: 'guide36', id: 'worker script blocked', first, second, locked });
+  check(first.startsWith('Worker failed') && second.startsWith('Worker failed') && !locked, 'guide36 worker script blocked', `"${first}" → after click "${second}", button disabled=${locked}`);
+  await broken.close();
+}
+
 // ── 실행 ─────────────────────────────────────────────────────────────────────
 let exit = 0;
 try {
@@ -331,7 +436,8 @@ try {
     const t0 = Date.now();
     browser = await pw[browserName].launch();
     try {
-      for (const step of [reactPlayground, workerBench, plainWorker, plainMain, plainControls]) {
+      for (const step of [reactPlayground, workerBench, plainWorker, plainMain, plainControls, plainRace, guide36]) {
+        if (STEPS.length && !STEPS.includes(step.name)) continue;
         try { await step(); } catch (e) { failures.push(`${step.name} aborted: ${String(e?.message ?? e).split('\n')[0]}`); }
       }
     } finally {

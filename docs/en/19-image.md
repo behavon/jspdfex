@@ -1,6 +1,6 @@
 # Image
 
-> `Image` places a PNG or JPEG picture on the page from bytes or a data URL, at the size you give or at the picture's own ratio.
+> `Image` places a PNG, JPEG, WEBP, GIF, or BMP picture on the page from bytes or a data URL, at the size you give or at the picture's own ratio.
 
 **You will learn**
 
@@ -38,7 +38,7 @@ You get one A4 page with the picture in the top-left corner of the content area,
 
 1. **Give it bytes and one size.** `src` is the picture: PNG, JPEG, WEBP, GIF, or BMP bytes in a `Uint8Array`. With only `w`, the height follows the picture's ratio; with only `h`, the width does. behavon-jspdfex detects the format from the bytes.
 
-2. **Give both sizes to force a box, and crop when you need to.** With `w` and `h` together, the picture is stretched to exactly that box, so a 80×50 picture at `w={160} h={60}` looks squashed. To show part of a picture at a fixed box instead, put it in a `Col` with `overflow="hidden"`:
+2. **Give both sizes to force a box, and crop when you need to.** With `w` and `h` together, the picture is stretched to exactly that box, so an 80×50 picture at `w={160} h={60}` looks squashed. To show part of a picture at a fixed box instead, put it in a `Col` with `overflow="hidden"`:
 
    ```tsx
    <Col w={60} h={60} radius={30} overflow="hidden">
@@ -98,6 +98,7 @@ You get one A4 page with the picture in the top-left corner of the content area,
 ## Related
 
 - [Svg](./20-svg.md): drawings and charts that stay sharp at any zoom.
-- [Background, border, radius](./10-background-border-radius.md): `overflow="hidden"` and `radius` for cropping.
+- [Background, border and radius](./10-background-border-radius.md): `overflow="hidden"` and `radius` for cropping.
 - [Output options and security](./34-output-options-and-security.md): `imageCompression` and the other render options.
 - [Node (SSR)](./37-node-ssr.md): rendering with image bytes read from disk.
+- [Chart.js](./42-chartjs.md): capturing Chart.js canvases into PNG bytes for `Image`.

@@ -12,7 +12,7 @@
 
 You design on a virtual page, like an artboard in a design tool. Its width is `designWidth`, 1200 px by default. Every size you type is in that unit: a `Col` with `w={600}` is half the page wide, a `Text` with `size={14}` is 14 px tall. When the PDF is rendered, the whole page is scaled so that 1200 px fills the paper width. On A4 portrait, 1 px becomes about 0.5 pt, the page is about 1697 px tall, and a 14 px font prints at about 7 pt. On Letter the page is about 1553 px tall and the scale is slightly larger. The layout does not change between papers; only the scale does.
 
-Boxes have padding (space inside the border) and containers have `gap` (space between children). There are no margin props. To push a box away from its neighbours, use the parent's `gap`, or wrap the box in a `Col` with padding.
+Boxes have padding (space inside the border) and containers have `gap` (space between children). There are no margin props. To push a box away from its neighbors, use the parent's `gap`, or wrap the box in a `Col` with padding.
 
 ## Minimal example
 
@@ -61,7 +61,7 @@ You get one A4 page with 48 px of padding, a heading, and under it a fixed 200 Ã
 
 ## Options
 
-Size and spacing props of boxes (`Col`, `Row`, `ZBox`, `MultiCol`; `Grid` has all of them but ignores `flex` on its children; `Page` has only `gap` and padding):
+Size and spacing props of `Col`, `Row`, `ZBox` and `MultiCol`. `Grid` has them too but ignores `flex` on its children. `Page` has only `gap` and padding (its other props are in [Document and Page](./02-document-and-page.md)).
 
 | Prop | Type | Default | What it does |
 | --- | --- | --- | --- |

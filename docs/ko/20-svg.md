@@ -47,11 +47,11 @@ A4 한 페이지의 콘텐츠 영역 왼쪽 위에 120px 도넛 차트가 생깁
    <Svg src={donut} w={120} h={120} mode="vector" />
    ```
 
-3. **벡터 모드가 그리는 것을 알아 둡니다.** 도형 `rect`(`rx`/`ry` 포함), `circle`, `ellipse`, `line`, `polyline`, `polygon`, 모든 명령(`M L H V C S Q T A Z`)을 쓴 `path`; `transform`(`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`)이 있는 `g` 그룹; `fill`, `stroke`, `stroke-width`, `opacity`, `fill-opacity`, `stroke-opacity`, `stroke-dasharray`(`style=""` 안에서도); `#rgb`, `#rrggbb`, `rgb()`, `rgba()`, `none`, `currentColor`, 흔한 색 이름. 그리지 않는 것: `<use>`, `<symbol>`, `<marker>`, `<style>`의 CSS 클래스, `stroke-linecap`/`stroke-linejoin`. SVG가 이것들을 필요로 하면 평탄화하거나 `mode="raster"`를 쓰세요.
+3. **벡터 모드가 그리는 것을 알아 둡니다.** 도형 `rect`(`rx`/`ry` 포함), `circle`, `ellipse`, `line`, `polyline`, `polygon`, 모든 명령(`M L H V C S Q T A Z`)을 쓴 `path`; `transform`(`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`)이 있는 `g` 그룹; `fill`, `stroke`, `stroke-width`, `opacity`, `fill-opacity`, `stroke-opacity`, `stroke-dasharray`(`style=""` 안에서도); `#rgb`, `#rrggbb`, `rgb()`, `rgba()`, `none`, `currentColor`, 흔한 색 이름. `display="none"`인 요소는 자식까지 그리지 않습니다. `visibility="hidden"`은 그 요소를 숨기고, 자식은 `visibility="visible"`로 다시 보일 수 있습니다. 그리지 않는 것: `<use>`, `<symbol>`, `<marker>`, `<style>`의 CSS 클래스, `stroke-linecap`/`stroke-linejoin`. SVG가 이것들을 필요로 하면 평탄화하거나 `mode="raster"`를 쓰세요.
 
 4. **두 가지 근사를 예상합니다.** `url(#id)`로 참조한 `linearGradient`·`radialGradient`는 첫 `<stop>` 색 하나로만 칠해집니다. `clip-path`는 그 `<clipPath>`에 `<rect>`가 정확히 하나 있을 때만 적용되고, 다른 클립 모양은 무시됩니다. `opacity`는 유지됩니다.
 
-5. **글자를 문서 폰트로 렌더링합니다.** `x`, `y`, `font-size`, `font-weight`, `text-anchor`(`start`, `middle`, `end`), `fill`이 있는 `<text>`는 진짜 PDF 글자가 됩니다. 그 `font-family`는 문서에 로드된 패밀리일 때만 쓰이고, 아니면 `fontFamily` 속성, 그다음 문서 기본 폰트를 씁니다. `font-weight`가 `bold`이거나 600 이상이면 폰트에 굵은 스타일이 있을 때 그것을 고릅니다.
+5. **글자를 문서 폰트로 렌더링합니다.** `x`, `y`, `font-size`, `font-weight`, `text-anchor`(`start`, `middle`, `end`), `fill`이 있는 `<text>`는 진짜 PDF 글자가 됩니다. 그 `font-family`는 문서에 로드된 패밀리일 때만 쓰이고, 아니면 `fontFamily` 속성, 그다음 문서 기본 폰트를 씁니다. `font-weight`가 `bold`이거나 600 이상이면 폰트에 굵은 스타일이 있을 때 그것을 고릅니다. `<tspan>`은 적힌 순서대로 이어 그리며 자기 `font-weight`·`fill`을 가질 수 있습니다. `<text>`와 `<tspan>`의 `x`·`y`는 그 자리에서 새로 시작하고, `dx`·`dy`는 그만큼 밉니다. `x="10 30 50"`처럼 값을 여러 개 적으면 n번째 값이 n번째 글자에 걸리고, `<tspan>`의 값이 `<text>`의 값보다 우선합니다. `text-anchor`는 새로 시작한 자리마다 그 덩어리 전체 너비를 기준으로 맞춥니다. `<textPath href="#id">`는 그 `id`의 `<path>`를 따라 글자를 한 자씩 놓습니다. `startOffset`은 숫자나 패스 길이의 `%`이고, 패스 끝을 넘는 글자는 그리지 않습니다.
 
    ```tsx
    <Svg src={chart} w={240} h={80} mode="vector" fontFamily="Pretendard" />
@@ -59,7 +59,7 @@ A4 한 페이지의 콘텐츠 영역 왼쪽 위에 120px 도넛 차트가 생깁
 
 6. **`w`와 `h`의 비율을 `viewBox`에 맞춥니다.** 그림은 방향별로 따로 늘어나므로, `viewBox="0 0 100 50"`을 `w={200} h={50}`에 놓으면 높이가 절반으로 눌립니다. 늘리는 것이 의도가 아니라면 `w / h`를 viewBox 비율과 같게 두세요. `w`가 남은 너비보다 크면 `w`는 줄지만 `h`는 줄지 않습니다.
 
-7. **캔버스가 있는 곳에서 래스터 모드를 씁니다.** 브라우저와 Web Worker에서는 래스터 모드가 설정 없이 동작하고, `pixelRatio`(기본 2)가 px당 몇 픽셀을 칠할지 정합니다. Node에는 캔버스가 없어서, 렌더링 호출에 `svgAdapter`를 넘기지 않으면 래스터 SVG는 오류를 냅니다. `svgAdapter`는 PNG 바이트를 돌려주는 `rasterize({ svg, widthPx, heightPx, pixelRatio })`와 `reset()` 메서드를 가진 객체입니다.
+7. **SVG를 디코드할 수 있는 곳에서 래스터 모드를 씁니다.** 브라우저 메인 스레드에서는 래스터 모드가 설정 없이 동작하고, `pixelRatio`(기본 2)가 px당 몇 픽셀을 칠할지 정합니다. Web Worker는 벡터 SVG는 혼자 그리지만, 래스터 SVG에는 워커에 없을 수 있는 SVG 디코더가 필요합니다. Chromium의 `createImageBitmap`은 SVG Blob을 거부하고 워커에는 `Image`가 없습니다. 페이지에 그려 달라고 하는 `svgAdapter`를 넘기세요([Web Worker](./36-web-worker.md)). Node에는 캔버스가 없어서, 렌더링 호출에 `svgAdapter`를 넘기지 않으면 래스터 SVG는 오류를 냅니다. `svgAdapter`는 PNG 바이트를 돌려주는 `rasterize({ svg, widthPx, heightPx, pixelRatio })`와 `reset()` 메서드를 가진 객체입니다.
 
    ```tsx
    import { Resvg } from '@resvg/resvg-js';
@@ -78,7 +78,7 @@ A4 한 페이지의 콘텐츠 영역 왼쪽 위에 120px 도넛 차트가 생깁
 | 속성 | 타입 | 기본값 | 하는 일 |
 | --- | --- | --- | --- |
 | `src` | `string` | 필수 | `<svg>` 루트가 있는 SVG 마크업. |
-| `w` | `number` | 필수 | px 단위 너비. 남은 너비보다 크면 줄어듭니다. |
+| `w` | `number` | 필수 | px 단위 너비. 가용 너비보다 크면 줄어듭니다. |
 | `h` | `number` | 필수 | px 단위 높이. |
 | `mode` | `'auto' \| 'vector' \| 'raster'` | `'auto'` | `'auto'`: 마크업에 필터, `<image>`, `<pattern>`, `<mask>`, `<foreignObject>`가 없으면 벡터. `'vector'`: 항상 벡터. `'raster'`: 항상 그림. |
 | `pixelRatio` | `number` | `2` | 래스터 모드 전용: px당 칠하는 픽셀 수. |
@@ -86,6 +86,8 @@ A4 한 페이지의 콘텐츠 영역 왼쪽 위에 120px 도넛 차트가 생깁
 | `label`, `id`, `flag`, `tag`, `hidden` | | | 모든 노드가 공유하는 속성. [디버그 플래그](./32-debug-flags.md)와 [출력 필터](./33-output-filters.md)를 보세요. |
 
 `svgAdapter`는 `Svg`의 속성이 아니라 렌더링 호출의 옵션이며, 래스터 모드에서만 쓰입니다.
+
+래스터 결과는 렌더 사이에 캐시되며(전체 16 MB), `svgAdapter` 객체마다 따로 둡니다. 같은 어댑터 객체로 같은 SVG를 같은 크기로 그리면 다시 래스터화하지 않고, 다른 어댑터 객체가 앞 어댑터의 그림을 받는 일은 없습니다. 같은 어댑터 객체가 다른 그림을 내게 되면(옵션을 바꾼 경우 등) `clearSvgRasterCache()`를 부르거나 새 어댑터 객체를 넘기세요. 어댑터를 넘기지 않을 때 쓰는 내장 어댑터는 캐시 하나를 같이 씁니다. 내장 어댑터 하나에 겹쳐 들어온 요청(같은 워커에서 동시에 돌아가는 렌더 두 개 등)은 차례로 그립니다.
 
 ## 자주 하는 실수
 

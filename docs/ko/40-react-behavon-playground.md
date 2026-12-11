@@ -1,4 +1,4 @@
-# React + behavon playground (React 플레이그라운드)
+# Behavon + React playground (React 플레이그라운드)
 
 > 상태는 behavon Model에 두고, 그 상태가 바뀔 때마다 behavon-jspdfex가 PDF를 다시 렌더링하며, 이전 렌더는 취소되는 React 화면입니다.
 
@@ -63,13 +63,20 @@ export const Report: Model<undefined, View, ReportPort> = () => {
   const viewId = Behavon.useExport(port, 'view');
   const [title, setTitleState] = Behavon.useState('지연 시간 리포트');
 
-  const render = Behavon.useFuture(async (t: string) => {
+  const render = Behavon.useFuture(async (t: string, { signal }) => {
     const { blob } = await renderPdf(buildReport(t), { webFonts: 'preset-ko' });
+    if (signal.aborted) throw new Error('superseded'); // 취소된 실행은 URL을 만들지 않음
     return URL.createObjectURL(blob);
   }, { concurrency: 'latest' });
   Behavon.useEffect(() => { render.start(title).catch(() => {}); }, [title, render]);
 
   const snap = render.snapshot();
+  // 다음 결과가 들어오면 이전 URL 해제
+  const url = snap.status === 'fulfilled' ? snap.value : null;
+  Behavon.useEffect(() => {
+    if (url === null) return;
+    return () => URL.revokeObjectURL(url);
+  }, [url]);
   const view = Behavon.useMemo<View>(
     () => ({ title, url: snap.status === 'fulfilled' ? snap.value : null, pending: snap.status === 'pending' }),
     [title, snap],
@@ -112,7 +119,7 @@ export function App() {
 
 ## 하나씩 살펴보기
 
-1. **PDF는 behavon-jspdfex 프라그마가 붙은 별도 파일에 둡니다.** 파일 하나는 JSX 런타임 하나로 컴파일됩니다. 첫 줄의 `/** @jsxImportSource behavon-jspdfex */`는 `<Page>`를 behavon-jspdfex 노드로, `/** @jsxImportSource react */`는 `<input>`을 React 요소로 만듭니다. `tsconfig.json`에 `jsxImportSource: 'behavon-jspdfex'`가 있으면([시작하기](./01-getting-started.md)) React 파일에만 프라그마가 필요하고, 예제는 그렇게 되어 있습니다.
+1. **PDF는 behavon-jspdfex 프래그마가 붙은 별도 파일에 둡니다.** 파일 하나는 JSX 런타임 하나로 컴파일됩니다. 첫 줄의 `/** @jsxImportSource behavon-jspdfex */`는 `<Page>`를 behavon-jspdfex 노드로, `/** @jsxImportSource react */`는 `<input>`을 React 요소로 만듭니다. `tsconfig.json`에 `jsxImportSource: 'behavon-jspdfex'`가 있으면([시작하기](./01-getting-started.md)) React 파일에만 프래그마가 필요하고, 예제는 그렇게 되어 있습니다.
 
 2. **상태는 Model에 둡니다.** Model은 `Behavon.useState`를 부르고 값을 반환하는 함수입니다. `Behavon.createModel(Report, undefined)`로 한 번 만들어지고, 상태가 바뀌면 다음 microtask에 다시 평가됩니다. 예제 Model은 `Selection` 객체 하나를 듭니다. 예제 id, 언어, 용지, 단위, 방향, 테마, 플래그, 페이지 필터입니다.
 
@@ -166,7 +173,7 @@ export function App() {
 
 ## 관련 문서
 
-- [Worker render and 50× bench with behavon](./41-react-behavon-worker-bench.md): 같은 세 계층에 behavon Resource가 소유하는 Web Worker를 더한 것.
+- [Worker 렌더와 50회 벤치](./41-react-behavon-worker-bench.md): 같은 세 계층에 behavon Resource가 소유하는 Web Worker를 더한 것.
 - [렌더링 API](./35-rendering-api.md): `renderPdf`와 `downloadPdf`가 돌려주는 것.
-- [시작하기](./01-getting-started.md): 프라그마가 덮어쓰는 `jsxImportSource` 설정.
+- [시작하기](./01-getting-started.md): 프래그마가 덮어쓰는 `jsxImportSource` 설정.
 - [출력 필터](./33-output-filters.md), [디버그 플래그](./32-debug-flags.md), [테마와 색](./30-theme-and-colors.md): 컨트롤이 설정하는 config 항목.

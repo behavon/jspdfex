@@ -27,7 +27,11 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
     throw new Error('behavon-jspdfex: DecompressionStream is not available; cannot unpack .woff in this runtime');
   }
   const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  try {
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch (e) {
+    throw new Error(`behavon-jspdfex: corrupt zlib data in a .woff table (${e instanceof Error ? e.message : String(e)})`);
+  }
 }
 
 /** WOFF 1.0 컨테이너를 표준 sfnt(TrueType) 바이트로 복원한다. */
@@ -179,3 +183,49 @@ export function bytesToBinaryString(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 8192)));
   return s;
 }
+
+/**
+ * 글꼴이 가진 유니코드 구간 [시작, 끝]. jsPDF와 같이 첫 (3,1) 또는 (0,*) format 4 cmap을 쓰고(jspdf.es.js:23219, :23441-23455),
+ * 구간 안의 코드는 모두 codeMap에 오른다(:23273-23286). 그래서 fontSupports(src/core/session.ts)와 같은 판정이 된다.
+ * 유니코드 cmap이 없으면 null.
+ */
+export function unicodeRanges(ttf: Uint8Array): Array<[number, number]> | null {
+  const dv = new DataView(ttf.buffer, ttf.byteOffset, ttf.byteLength);
+  let cmap = -1;
+  for (let i = 0; i < dv.getUint16(4); i++) {
+    const rec = 12 + i * 16;
+    if (dv.getUint32(rec) === 0x636d6170) cmap = dv.getUint32(rec + 8); // 'cmap'
+  }
+  if (cmap < 0) return null;
+  for (let i = 0; i < dv.getUint16(cmap + 2); i++) {
+    const rec = cmap + 4 + i * 8;
+    const platform = dv.getUint16(rec);
+    const sub = cmap + dv.getUint32(rec + 4);
+    if (dv.getUint16(sub) !== 4 || !((platform === 3 && dv.getInt16(rec + 2) === 1) || platform === 0)) continue;
+    const segs = dv.getUint16(sub + 6) / 2;
+    const ranges: Array<[number, number]> = [];
+    for (let k = 0; k < segs; k++) ranges.push([dv.getUint16(sub + 16 + segs * 2 + k * 2), dv.getUint16(sub + 14 + k * 2)]);
+    return ranges;
+  }
+  return null;
+}
+/** 글꼴 바이트 → unicodeRanges 결과. 웹 폰트 관리자가 렌더 사이에 같은 바이트 객체를 다시 쓴다 */
+const rangesByFont = new WeakMap<Uint8Array, Array<[number, number]> | null>();
+
+/** unicodeRanges를 글꼴 바이트마다 한 번만 계산한다 */
+export function cachedUnicodeRanges(ttf: Uint8Array): Array<[number, number]> | null {
+  let r = rangesByFont.get(ttf);
+  if (r === undefined) {
+    r = unicodeRanges(ttf);
+    rangesByFont.set(ttf, r);
+  }
+  return r;
+}
+
+/** 글꼴이 코드 포인트를 가지는지 (유니코드 cmap이 없으면 표준 폰트처럼 Latin-1만: session.ts fontSupports와 같다) */
+export function fontCoversCodePoint(ttf: Uint8Array, cp: number): boolean {
+  const ranges = cachedUnicodeRanges(ttf);
+  if (ranges === null) return cp < 0x100;
+  return ranges.some(([lo, hi]) => cp >= lo && cp <= hi);
+}
+

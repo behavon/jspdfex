@@ -74,4 +74,9 @@ describe('parseTracks', () => {
     expect(() => parseTracks(0)).toThrow(/positive integer/);
     expect(() => parseTracks('1fr xx')).toThrow(/invalid track/);
   });
+
+  it('회귀: 빈 배열은 빈 문자열처럼 거부한다 (열 0개는 Grid·Flow·MultiCol 모두에서 배치할 수 없다)', () => {
+    expect(() => parseTracks([])).toThrow(/empty track spec \[\]/);
+    expect(() => parseTracks('  ')).toThrow(/empty track spec/);
+  });
 });

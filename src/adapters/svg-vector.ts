@@ -2,14 +2,14 @@
  * SVG → jsPDF 네이티브 벡터 직변환기 (Phase 3). 의존성 없음 (DOMParser를 쓰지 않는 자체 XML 토크나이저).
  *
  * 지원: <svg viewBox/width/height>, <g transform>, <path d>(M L H V C S Q T A Z), <rect rx>, <circle>, <ellipse>,
- *       <line>, <polyline>, <polygon>, <text>(x y font-size font-weight text-anchor fill), fill/stroke/stroke-width/
+ *       <line>, <polyline>, <polygon>, <text>(x y font-size font-weight text-anchor fill; <tspan>은 원문 순서, x y dx dy는 글자별 목록 가능; <textPath href startOffset>), display:none·visibility, fill/stroke/stroke-width/
  *       opacity/fill-opacity/stroke-opacity/stroke-dasharray, style="" 인라인, transform(matrix translate scale rotate skewX skewY),
- *       <defs><linearGradient/radialGradient>는 첫 stop 색으로 근사, <clipPath>는 사각형 1개일 때만 클립.
+ *       <defs><linearGradient/radialGradient>는 첫 stop 색으로 근사(href로 물려받은 stop 포함), <clipPath>는 사각형 1개일 때만 클립.
  * 폴백 판정(`needsRaster`): <filter>, <feGaussianBlur> 등 fe*, <image>, <pattern>, <mask>, <foreignObject>가 있으면 래스터.
  * 모든 좌표는 아핀 행렬을 JS에서 누적해 Virtual px로 바꾼 뒤 ctx.coords.tx로 jsPDF 단위가 된다.
  */
 
-import type { PdfRenderContext } from '../core/compiler.js';
+import type { PdfRenderContext, ResolvedFont } from '../core/compiler.js';
 import type { Rect } from '../core/layout-math.js';
 import { withGraphicsState } from '../core/paint.js';
 
@@ -22,20 +22,66 @@ export interface XmlNode {
   attrs: Record<string, string>;
   children: XmlNode[];
   text: string;
+  /** 글자 조각과 자식 요소를 원문 순서대로 (text·children은 순서가 섞여 있어 <text> 안의 <tspan> 배치에 쓴다) */
+  content: Array<string | XmlNode>;
 }
 
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: '\u00a0' };
 
+/** 유니코드 범위(서로게이트 제외) 밖의 문자 참조는 대체 문자로 둔다. fromCodePoint는 범위 밖에서 RangeError를 던진다 */
+function codePointChar(cp: number): string {
+  return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : '\ufffd';
+}
+
 function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (m, e: string) => {
-    if (e.startsWith('#x')) return String.fromCodePoint(parseInt(e.slice(2), 16));
-    if (e.startsWith('#')) return String.fromCodePoint(parseInt(e.slice(1), 10));
+    if (e.startsWith('#x')) return codePointChar(parseInt(e.slice(2), 16));
+    if (e.startsWith('#')) return codePointChar(parseInt(e.slice(1), 10));
     return ENTITIES[e] ?? m;
   });
 }
 
+/** SVG 숫자 문법의 토큰 (구분자 없이 붙은 "10-20", "1.5.5"도 나눈다) */
+const SVG_NUMBER = /[-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?/gi;
+
+/**
+ * 공백·쉼표로 나뉜 숫자 목록. 구분자 없이 붙은 숫자도 SVG 문법대로 나누고, 숫자가 아닌 글자가 나오면 거기서 멈춘다
+ * (SVG 2: 목록은 오류 지점까지만 쓴다).
+ */
+export function svgNumberList(v: string | undefined): number[] {
+  const out: number[] = [];
+  if (!v) return out;
+  const re = new RegExp(`\\s*,?\\s*(${SVG_NUMBER.source})(?:px)?`, 'iy');
+  let p = 0;
+  const s = v.trim();
+  while (p < s.length) {
+    re.lastIndex = p;
+    const m = re.exec(s);
+    if (!m) break;
+    out.push(Number(m[1]));
+    p = re.lastIndex;
+  }
+  return out;
+}
+
+/** rx·ry 값. 없음·'auto'·음수·읽을 수 없는 값은 undefined(다른 축 값을 따른다) */
+function radiusOf(v: string | undefined): number | undefined {
+  if (v === undefined || v.trim() === 'auto') return undefined;
+  const n = parseFloat(v);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+/** viewBox 네 값. 숫자가 넷이 아니거나 너비·높이가 0 이하면 없는 것으로 본다 */
+function viewBoxOf(v: string | undefined): number[] {
+  const vb = svgNumberList(v);
+  return vb.length === 4 && (vb[2] as number) > 0 && (vb[3] as number) > 0 ? vb : [];
+}
+
+/** 경로 명령별 인자 수 */
+const PATH_ARGC: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 };
+
 export function parseXml(src: string): XmlNode {
-  const root: XmlNode = { tag: '#root', attrs: {}, children: [], text: '' };
+  const root: XmlNode = { tag: '#root', attrs: {}, children: [], text: '', content: [] };
   const stack: XmlNode[] = [root];
   let i = 0;
   const n = src.length;
@@ -73,8 +119,9 @@ export function parseXml(src: string): XmlNode {
     const body = selfClose ? raw.slice(0, -1) : raw;
     const m = /^([^\s/>]+)\s*([\s\S]*)$/.exec(body.trim());
     if (!m) continue;
-    const node: XmlNode = { tag: (m[1] as string).toLowerCase(), attrs: parseAttrs(m[2] ?? ''), children: [], text: '' };
+    const node: XmlNode = { tag: (m[1] as string).toLowerCase(), attrs: parseAttrs(m[2] ?? ''), children: [], text: '', content: [] };
     (stack[stack.length - 1] as XmlNode).children.push(node);
+    (stack[stack.length - 1] as XmlNode).content.push(node);
     if (!selfClose) stack.push(node);
   }
   // 최상위 요소가 하나(보통 <svg>)면 그 요소를, 아니면 '#root' 래퍼를 돌려준다
@@ -103,7 +150,9 @@ function parseAttrs(s: string): Record<string, string> {
 
 function appendText(stack: XmlNode[], text: string, raw = false): void {
   const top = stack[stack.length - 1] as XmlNode;
-  top.text += raw ? text : decodeEntities(text);
+  const t = raw ? text : decodeEntities(text);
+  top.text += t;
+  top.content.push(t);
 }
 
 // ---------------------------------------------------------------------------
@@ -242,6 +291,11 @@ export function parsePathData(d: string): Seg[] {
       if (typeof tokens[i] !== 'string') i++;
       continue;
     }
+    // 인자가 모자라면 오류 지점까지만 그린다 (SVG 2 §9.5.4). 모자란 자리를 0으로 채우면 다음 명령 글자까지 먹어 경로가 어긋난다
+    const need = PATH_ARGC[C] ?? 0;
+    let enough = true;
+    for (let k = 0; k < need; k++) if (typeof tokens[i + k] !== 'number') enough = false;
+    if (!enough) break;
     switch (C) {
       case 'M': {
         let x = num();
@@ -424,6 +478,9 @@ interface Style {
   opacity: number;
   fillOpacity: number;
   strokeOpacity: number;
+  /** fill·stroke 색 자체의 알파 (rgba()의 넷째 값). 색과 함께 상속되고, fill-opacity·opacity와 곱해진다 */
+  fillAlpha: number;
+  strokeAlpha: number;
   dash: number[] | null;
   fontSize: number;
   fontWeight: string;
@@ -432,9 +489,11 @@ interface Style {
   /** CSS `color` (currentColor가 가리키는 값; 상속) */
   color: string;
   fillRule: 'nonzero' | 'evenodd';
+  /** visibility (상속). hidden이면 그리지 않지만 자식이 visible로 되돌릴 수 있다 */
+  visible: boolean;
 }
 
-const DEFAULT_STYLE: Style = { fill: '#000000', stroke: null, strokeWidth: 1, opacity: 1, fillOpacity: 1, strokeOpacity: 1, dash: null, fontSize: 16, fontWeight: 'normal', fontFamily: undefined, textAnchor: 'start', color: '#000000', fillRule: 'nonzero' };
+const DEFAULT_STYLE: Style = { fill: '#000000', stroke: null, strokeWidth: 1, opacity: 1, fillOpacity: 1, strokeOpacity: 1, fillAlpha: 1, strokeAlpha: 1, dash: null, fontSize: 16, fontWeight: 'normal', fontFamily: undefined, textAnchor: 'start', color: '#000000', fillRule: 'nonzero', visible: true };
 
 /** CSS 명명 색 148종 (CSS Color Level 4) */
 const NAMED: Record<string, string> = Object.fromEntries(
@@ -475,57 +534,124 @@ function styleAttrs(node: XmlNode): Record<string, string> {
   return out;
 }
 
+/** 색 문자열(명명 색, rgb()/rgba(), hsl()/hsla(), #rgb, #rgba, #rrggbb, #rrggbbaa) → '#rrggbb'와 알파. 해석하지 못하면 undefined (호출자가 이전 값을 유지한다) */
+function parseColorValue(v: string): { hex: string; alpha: number } | undefined {
+  const t = v.trim().toLowerCase();
+  if (NAMED[t]) return { hex: NAMED[t] as string, alpha: 1 };
+  const rgb = /^rgba?\(([^)]+)\)/.exec(t);
+  if (rgb) {
+    // 채널은 0~255 숫자 또는 백분율. 숫자가 아니면(NaN) 색을 바꾸지 않는다 — 'NaNNaNNaN' 같은 hex가 jsPDF로 가면 안 된다
+    const parts = (rgb[1] as string).split(/[\s,/]+/).filter(Boolean);
+    if (parts.length < 3) return undefined;
+    const ch = parts.slice(0, 3).map((p) => (p.endsWith('%') ? (parseFloat(p) * 255) / 100 : Number(p)));
+    if (ch.some((c) => !Number.isFinite(c))) return undefined;
+    // 넷째 값은 알파 (0~1 숫자 또는 백분율). 숫자가 아니면 불투명으로 둔다
+    const ap = parts[3];
+    const av = ap === undefined ? 1 : ap.endsWith('%') ? parseFloat(ap) / 100 : Number(ap);
+    const alpha = Number.isFinite(av) ? Math.max(0, Math.min(1, av)) : 1;
+    return { hex: '#' + ch.map((c) => Math.round(Math.max(0, Math.min(255, c))).toString(16).padStart(2, '0')).join(''), alpha };
+  }
+  const hsl = /^hsla?\(([^)]+)\)/.exec(t);
+  if (hsl) {
+    // CSS Color 4: 색상(도, deg 생략 가능)·채도%·명도%·선택적 알파
+    const parts = (hsl[1] as string).split(/[\s,/]+/).filter(Boolean);
+    if (parts.length < 3) return undefined;
+    const h = parseFloat(parts[0] as string);
+    const sat = parseFloat(parts[1] as string) / 100;
+    const lig = parseFloat(parts[2] as string) / 100;
+    if (![h, sat, lig].every(Number.isFinite)) return undefined;
+    const S = Math.max(0, Math.min(1, sat));
+    const L = Math.max(0, Math.min(1, lig));
+    const f = (n: number) => {
+      const k = (n + (((h % 360) + 360) % 360) / 30) % 12;
+      return L - S * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    };
+    const ap = parts[3];
+    const av = ap === undefined ? 1 : ap.endsWith('%') ? parseFloat(ap) / 100 : Number(ap);
+    const alpha = Number.isFinite(av) ? Math.max(0, Math.min(1, av)) : 1;
+    return { hex: '#' + [f(0), f(8), f(4)].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join(''), alpha };
+  }
+  // #rgba·#rrggbbaa의 마지막 자리는 알파
+  if (/^#[0-9a-f]{3}$/.test(t)) return { hex: '#' + t.slice(1).split('').map((c) => c + c).join(''), alpha: 1 };
+  if (/^#[0-9a-f]{4}$/.test(t)) return { hex: '#' + t.slice(1, 4).split('').map((c) => c + c).join(''), alpha: parseInt(t[4]! + t[4]!, 16) / 255 };
+  if (/^#[0-9a-f]{8}$/.test(t)) return { hex: t.slice(0, 7), alpha: parseInt(t.slice(7, 9), 16) / 255 };
+  if (/^#[0-9a-f]{6}/.test(t)) return { hex: t.slice(0, 7), alpha: 1 };
+  return undefined;
+}
+
+/** opacity 값: 0~1 숫자 또는 백분율("50%"). 범위 밖은 자른다 */
+function alphaOf(v: string): number {
+  const t = v.trim();
+  const n = t.endsWith('%') ? parseFloat(t) / 100 : parseFloat(t);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
+}
+
 function inherit(parent: Style, node: XmlNode, defs: Map<string, string>): Style {
   const a = styleAttrs(node);
   const s: Style = { ...parent };
-  const color = (v: string | undefined, cur: string | null, current: string): string | null => {
+  type Paint = { c: string | null; a: number };
+  const color = (v: string | undefined, cur: Paint, current: string): Paint => {
     if (v === undefined) return cur;
-    const t = v.trim().toLowerCase();
-    if (t === 'none' || t === 'transparent') return null;
-    if (t === 'currentcolor') return current; // CSS `color`가 가리키는 값 (상속된 fill이 아니다)
-    const url = /^url\(#([^)]+)\)/.exec(t);
-    if (url) return defs.get(url[1] as string) ?? cur;
-    if (NAMED[t]) return NAMED[t] as string;
-    const rgb = /^rgba?\(([^)]+)\)/.exec(t);
-    if (rgb) {
-      // 채널은 0~255 숫자 또는 백분율. 숫자가 아니면(NaN) 색을 바꾸지 않는다 — 'NaNNaNNaN' 같은 hex가 jsPDF로 가면 안 된다
-      const parts = (rgb[1] as string).split(/[\s,/]+/).filter(Boolean).slice(0, 3);
-      if (parts.length < 3) return cur;
-      const ch = parts.map((p) => (p.endsWith('%') ? (parseFloat(p) * 255) / 100 : Number(p)));
-      if (ch.some((c) => !Number.isFinite(c))) return cur;
-      return '#' + ch.map((c) => Math.round(Math.max(0, Math.min(255, c))).toString(16).padStart(2, '0')).join('');
+    const raw = v.trim();
+    const t = raw.toLowerCase();
+    if (t === 'none' || t === 'transparent') return { c: null, a: 1 };
+    if (t === 'currentcolor') return { c: current, a: 1 }; // CSS `color`가 가리키는 값 (상속된 fill이 아니다)
+    // id는 대소문자를 구분한다: 소문자로 바꾼 t가 아니라 원문에서 꺼낸다 (Inkscape 기본 id 'linearGradient1234')
+    // url(#id)·url('#id')·url("#id")
+    const url = /^url\(\s*['"]?#([^)'"]+)['"]?\s*\)/i.exec(raw);
+    if (url) {
+      // gradient는 첫 stop 색으로 근사한다. stop-color도 fill과 같은 해석을 거친다 (원문을 그대로 jsPDF에 넘기면 rgba()·hsl()·currentColor에서 예외가 난다)
+      const stop = defs.get(url[1] as string);
+      if (stop === undefined) return cur;
+      if (stop.trim().toLowerCase() === 'currentcolor') return { c: current, a: 1 };
+      const p = parseColorValue(stop);
+      return p ? { c: p.hex, a: p.alpha } : cur;
     }
-    if (/^#[0-9a-f]{3}$/.test(t)) return '#' + t.slice(1).split('').map((c) => c + c).join('');
-    if (/^#[0-9a-f]{6}/.test(t)) return t.slice(0, 7);
-    return cur;
+    const p = parseColorValue(raw);
+    return p ? { c: p.hex, a: p.alpha } : cur;
   };
   // `color`를 먼저 푼다: 이 요소의 fill/stroke="currentColor"는 이 요소의 color를 본다
-  s.color = color(a.color, parent.color, parent.color) ?? parent.color;
-  s.fill = color(a.fill, parent.fill, s.color);
-  s.stroke = color(a.stroke, parent.stroke, s.color);
+  s.color = color(a.color, { c: parent.color, a: 1 }, parent.color).c ?? parent.color;
+  const fill = color(a.fill, { c: parent.fill, a: parent.fillAlpha }, s.color);
+  s.fill = fill.c;
+  s.fillAlpha = fill.a;
+  const stroke = color(a.stroke, { c: parent.stroke, a: parent.strokeAlpha }, s.color);
+  s.stroke = stroke.c;
+  s.strokeAlpha = stroke.a;
   if (a['fill-rule'] === 'evenodd' || a['fill-rule'] === 'nonzero') s.fillRule = a['fill-rule'];
   if (a['stroke-width'] !== undefined) s.strokeWidth = parseFloat(a['stroke-width']) || 0;
-  if (a.opacity !== undefined) s.opacity = parent.opacity * (parseFloat(a.opacity) || 0);
-  if (a['fill-opacity'] !== undefined) s.fillOpacity = parseFloat(a['fill-opacity']) || 0;
-  if (a['stroke-opacity'] !== undefined) s.strokeOpacity = parseFloat(a['stroke-opacity']) || 0;
+  if (a.opacity !== undefined) s.opacity = parent.opacity * alphaOf(a.opacity);
+  if (a['fill-opacity'] !== undefined) s.fillOpacity = alphaOf(a['fill-opacity']);
+  if (a['stroke-opacity'] !== undefined) s.strokeOpacity = alphaOf(a['stroke-opacity']);
   if (a['stroke-dasharray'] !== undefined) {
-    const d = a['stroke-dasharray'].split(/[\s,]+/).filter(Boolean).map(Number).filter((n) => Number.isFinite(n));
-    s.dash = d.length > 0 && a['stroke-dasharray'] !== 'none' ? d : null;
+    // 음수·읽을 수 없는 값이 있으면 속성이 무효이고, 합이 0이면 실선이다 (SVG 2 stroke-dasharray). PDF 대시 배열도 음수·모두 0을 허용하지 않는다
+    const raw = a['stroke-dasharray'].trim();
+    const d = raw === 'none' ? [] : raw.split(/[\s,]+/).filter(Boolean).map((t) => parseFloat(t));
+    const valid = d.length > 0 && d.every((n) => Number.isFinite(n) && n >= 0) && d.some((n) => n > 0);
+    s.dash = valid ? d : null;
   }
   if (a['font-size'] !== undefined) s.fontSize = parseFloat(a['font-size']) || s.fontSize;
   if (a['font-weight'] !== undefined) s.fontWeight = a['font-weight'];
   if (a['font-family'] !== undefined) s.fontFamily = a['font-family'].split(',')[0]?.trim().replace(/^['"]|['"]$/g, '');
+  const vis = a.visibility?.trim().toLowerCase();
+  if (vis === 'hidden' || vis === 'collapse') s.visible = false;
+  else if (vis === 'visible') s.visible = true;
   if (a['text-anchor'] === 'middle' || a['text-anchor'] === 'end' || a['text-anchor'] === 'start') s.textAnchor = a['text-anchor'];
   return s;
 }
 
-function collectDefs(node: XmlNode, defs: Map<string, string>, clips: Map<string, Rect>): void {
+function collectDefs(node: XmlNode, defs: Map<string, string>, clips: Map<string, Rect>, hrefs: Map<string, string>): void {
   for (const c of node.children) {
     if ((c.tag === 'lineargradient' || c.tag === 'radialgradient') && c.attrs.id) {
       const stop = c.children.find((s) => s.tag === 'stop');
       const sa = stop ? styleAttrs(stop) : {};
       const col = sa['stop-color'];
       if (col) defs.set(c.attrs.id, col);
+      else if (!stop) {
+        // 자기 stop이 없고 href로 다른 gradient를 가리키면 그쪽 stop을 물려받는다 (Inkscape·Illustrator 내보내기)
+        const ref = c.attrs.href ?? c.attrs['xlink:href'];
+        if (ref && ref.startsWith('#')) hrefs.set(c.attrs.id, ref.slice(1));
+      }
     }
     if (c.tag === 'clippath' && c.attrs.id) {
       const r = c.children.find((s) => s.tag === 'rect');
@@ -533,7 +659,7 @@ function collectDefs(node: XmlNode, defs: Map<string, string>, clips: Map<string
         clips.set(c.attrs.id, { x: num(r.attrs.x), y: num(r.attrs.y), w: num(r.attrs.width), h: num(r.attrs.height) });
       }
     }
-    collectDefs(c, defs, clips);
+    collectDefs(c, defs, clips, hrefs);
   }
 }
 
@@ -542,6 +668,58 @@ const num = (v: string | undefined, d = 0): number => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : d;
 };
+
+interface PathPoint { x: number; y: number; len: number }
+
+/** 패스를 선분으로 편다 (곡선 하나 = 선분 16개). len은 패스 시작부터의 거리이고, 서브패스 사이의 건너뜀은 길이 0이다 */
+function flattenPath(segs: Seg[], m: Matrix): PathPoint[] {
+  const out: PathPoint[] = [];
+  let len = 0;
+  let cx = 0;
+  let cy = 0;
+  let sx = 0;
+  let sy = 0;
+  const lineTo = (x: number, y: number) => {
+    const [ax, ay] = apply(m, cx, cy);
+    const [bx, by] = apply(m, x, y);
+    len += Math.hypot(bx - ax, by - ay);
+    out.push({ x: bx, y: by, len });
+    cx = x;
+    cy = y;
+  };
+  for (const s of segs) {
+    if (s.op === 'm') {
+      cx = sx = s.x;
+      cy = sy = s.y;
+      const [x, y] = apply(m, cx, cy);
+      out.push({ x, y, len });
+    } else if (s.op === 'l') lineTo(s.x, s.y);
+    else if (s.op === 'c') {
+      const x0 = cx;
+      const y0 = cy;
+      for (let i = 1; i <= 16; i++) {
+        const t = i / 16;
+        const u = 1 - t;
+        lineTo(u * u * u * x0 + 3 * u * u * t * s.x1 + 3 * u * t * t * s.x2 + t * t * t * s.x, u * u * u * y0 + 3 * u * u * t * s.y1 + 3 * u * t * t * s.y2 + t * t * t * s.y);
+      }
+    } else lineTo(sx, sy);
+  }
+  return out;
+}
+
+/** 패스 시작에서 d만큼 간 지점과 그 자리의 단위 접선 */
+function pointOnPath(line: PathPoint[], d: number): { x: number; y: number; tx: number; ty: number } {
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1] as PathPoint;
+    const b = line[i] as PathPoint;
+    const span = b.len - a.len;
+    if (span <= 0 || d > b.len) continue;
+    const t = (d - a.len) / span;
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, tx: (b.x - a.x) / span, ty: (b.y - a.y) / span };
+  }
+  const end = line[line.length - 1] as PathPoint;
+  return { x: end.x, y: end.y, tx: 1, ty: 0 };
+}
 
 export interface SvgVectorOptions {
   /** <text> 폰트 패밀리 (기본 ctx.defaultFontFamily) */
@@ -553,7 +731,7 @@ export function paintSvgVector(ctx: PdfRenderContext, svg: string, rect: Rect, o
   const parsed = parseXml(svg);
   const root = parsed.tag === 'svg' ? parsed : parsed.children.find((c) => c.tag === 'svg');
   if (!root) throw new Error('behavon-jspdfex: <svg> root element not found');
-  const vb = (root.attrs.viewbox ?? '').split(/[\s,]+/).filter(Boolean).map(Number);
+  const vb = viewBoxOf(root.attrs.viewbox);
   // width="100%"처럼 백분율이면 그 축의 뷰포트는 출력 rect 자체다 (parseFloat로 100px로 읽으면 100배 확대된다)
   const dim = (v: string | undefined, fallback: number): number => (v !== undefined && v.trim().endsWith('%') ? fallback : num(v, fallback));
   const vw = vb.length === 4 ? (vb[2] as number) : dim(root.attrs.width, rect.w);
@@ -565,9 +743,24 @@ export function paintSvgVector(ctx: PdfRenderContext, svg: string, rect: Rect, o
   const base: Matrix = [sx, 0, 0, sy, rect.x - vx * sx, rect.y - vy * sy];
   const defs = new Map<string, string>();
   const clips = new Map<string, Rect>();
-  collectDefs(root, defs, clips);
+  const hrefs = new Map<string, string>();
+  collectDefs(root, defs, clips, hrefs);
+  // href 사슬을 따라가 stop 색을 가진 gradient를 찾는다 (순환 참조는 사슬 길이만큼만 돈다)
+  for (const [id, first] of hrefs) {
+    let target: string | undefined = first;
+    for (let i = 0; i < hrefs.size && target !== undefined && !defs.has(target); i++) target = hrefs.get(target);
+    const col = target !== undefined ? defs.get(target) : undefined;
+    if (col !== undefined) defs.set(id, col);
+  }
   const { doc, coords } = ctx;
   const fontFamily = options.fontFamily ?? ctx.defaultFontFamily;
+  // <textPath href="#id">가 가리킬 수 있는 <path> (defs 안팎 모두)
+  const pathsById = new Map<string, XmlNode>();
+  const indexPaths = (n: XmlNode) => {
+    if (n.tag === 'path' && n.attrs.id) pathsById.set(n.attrs.id, n);
+    for (const c of n.children) indexPaths(c);
+  };
+  indexPaths(root);
 
   const drawSegs = (segs: Seg[], m: Matrix) => {
     for (const s of segs) {
@@ -587,13 +780,13 @@ export function paintSvgVector(ctx: PdfRenderContext, svg: string, rect: Rect, o
   };
 
   const paintPath = (segs: Seg[], st: Style, m: Matrix, closed: boolean) => {
-    if (segs.length === 0) return;
-    const fillOn = st.fill !== null && st.fillOpacity * st.opacity > 0;
-    const strokeOn = st.stroke !== null && st.strokeWidth > 0 && st.strokeOpacity * st.opacity > 0;
+    if (segs.length === 0 || !st.visible) return;
+    const fo = st.fillOpacity * st.fillAlpha * st.opacity;
+    const so = st.strokeOpacity * st.strokeAlpha * st.opacity;
+    const fillOn = st.fill !== null && fo > 0;
+    const strokeOn = st.stroke !== null && st.strokeWidth > 0 && so > 0;
     if (!fillOn && !strokeOn) return;
     withGraphicsState(ctx, () => {
-      const fo = st.fillOpacity * st.opacity;
-      const so = st.strokeOpacity * st.opacity;
       if (fo < 1 || so < 1) doc.setGState(new (doc as unknown as { GState: new (p: Record<string, number>) => unknown }).GState({ opacity: fo, 'stroke-opacity': so }) as never);
       if (fillOn) doc.setFillColor(st.fill as string);
       if (strokeOn) {
@@ -648,39 +841,185 @@ export function paintSvgVector(ctx: PdfRenderContext, svg: string, rect: Rect, o
   };
 
   const pointsSegs = (pts: string | undefined, close: boolean): Seg[] => {
-    const nums = (pts ?? '').split(/[\s,]+/).filter(Boolean).map(Number);
+    const nums = svgNumberList(pts);
     const segs: Seg[] = [];
     for (let i = 0; i + 1 < nums.length; i += 2) segs.push({ op: i === 0 ? 'm' : 'l', x: nums[i] as number, y: nums[i + 1] as number });
     if (close && segs.length > 0) segs.push({ op: 'z' });
     return segs;
   };
 
-  const paintText = (node: XmlNode, st: Style, m: Matrix) => {
-    const text = (node.text + node.children.filter((c) => c.tag === 'tspan').map((c) => c.text).join('')).replace(/\s+/g, ' ').trim();
-    if (!text || st.fill === null) return;
-    const x = num(node.attrs.x);
-    const y = num(node.attrs.y);
-    const [px, py] = apply(m, x, y);
-    const sizePx = st.fontSize * scaleOf(m);
-    const weight = st.fontWeight === 'bold' || Number(st.fontWeight) >= 600 ? 'bold' : 'normal';
-    const list = doc.getFontList();
-    const family = st.fontFamily && list[st.fontFamily] ? st.fontFamily : fontFamily;
-    const styles = list[family] ?? [];
-    const style = styles.includes(weight) ? weight : (styles[0] ?? 'normal');
+  /** 글자 채우기 알파(fill-opacity × 색 알파 × opacity)를 걸고 그린다. 0이면 그리지 않는다 */
+  const withTextAlpha = (st: Style, draw: () => void) => {
+    const alpha = st.fillOpacity * st.fillAlpha * st.opacity;
+    if (alpha <= 0) return;
+    if (alpha >= 1) return draw();
     withGraphicsState(ctx, () => {
-      ctx.applyFont({ family, style, sizePx });
-      doc.setTextColor(st.fill as string);
-      const w = ctx.measureText(text);
-      const dx = st.textAnchor === 'middle' ? -w / 2 : st.textAnchor === 'end' ? -w : 0;
-      doc.text(text, coords.tx(px + dx), coords.tx(py), { baseline: 'alphabetic', align: 'left' });
+      doc.setGState(new (doc as unknown as { GState: new (p: Record<string, number>) => unknown }).GState({ opacity: alpha }) as never);
+      draw();
     });
+  };
+
+  const paintText = (node: XmlNode, st: Style, m: Matrix) => {
+    // 행렬의 회전각 (SVG 좌표는 y가 아래라 양수가 시계 방향). 글자 방향과 text-anchor 보정이 이 각을 따른다
+    const rot = Math.atan2(m[1], m[0]);
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const list = doc.getFontList();
+    const fontOf = (s: Style): ResolvedFont => {
+      const weight = s.fontWeight === 'bold' || Number(s.fontWeight) >= 600 ? 'bold' : 'normal';
+      const family = s.fontFamily && list[s.fontFamily] ? s.fontFamily : fontFamily;
+      const styles = list[family] ?? [];
+      return { family, style: styles.includes(weight) ? weight : (styles[0] ?? 'normal'), sizePx: s.fontSize * scaleOf(m) };
+    };
+    // 글자 조각을 원문 순서대로 모은다. x·y가 걸린 글자는 새 덩어리를 시작하고(text-anchor는 덩어리마다 적용), dx·dy는 그 글자에서 민다.
+    // x·y·dx·dy는 목록일 수 있다: n번째 값이 그 요소 안의 n번째 글자에 걸리고, 안쪽 요소의 값이 바깥 요소의 값보다 먼저다
+    interface Run { text: string; st: Style; dx: number; dy: number }
+    interface Chunk { x: number; y: number; runs: Run[] }
+    interface Frame { x: number[]; y: number[]; dx: number[]; dy: number[]; i: number }
+    const listOf = (v: string | undefined): number[] => svgNumberList(v);
+    const frameOf = (n: XmlNode): Frame => ({ x: listOf(n.attrs.x), y: listOf(n.attrs.y), dx: listOf(n.attrs.dx), dy: listOf(n.attrs.dy), i: 0 });
+    const frames: Frame[] = [frameOf(node)];
+    const pick = (k: 'x' | 'y' | 'dx' | 'dy'): number | undefined => {
+      for (let f = frames.length - 1; f >= 0; f--) {
+        const fr = frames[f] as Frame;
+        const v = fr[k][fr.i];
+        if (v !== undefined) return v;
+      }
+      return undefined;
+    };
+    const chunks: Chunk[] = [{ x: 0, y: 0, runs: [] }];
+    const onPaths: Array<{ node: XmlNode; runs: Array<{ text: string; st: Style }> }> = [];
+    let lineDy = 0; // 지금 덩어리에서 쌓인 dy (x만 준 글자가 같은 줄 높이를 잇는다)
+    const collapse = (c: string, prev: { text: string } | undefined): string => {
+      const t = c.replace(/\s+/g, ' ');
+      return t.startsWith(' ') && (!prev || prev.text.endsWith(' ')) ? t.slice(1) : t;
+    };
+    const walk = (n: XmlNode, s: Style) => {
+      for (const c of n.content) {
+        if (typeof c === 'string') {
+          const start = chunks[chunks.length - 1] as Chunk;
+          const t = collapse(c, start.runs[start.runs.length - 1]);
+          let buf: Run | null = null;
+          for (const ch of Array.from(t)) {
+            const ax = pick('x');
+            const ay = pick('y');
+            const ddx = pick('dx') ?? 0;
+            const ddy = pick('dy') ?? 0;
+            for (const fr of frames) fr.i++;
+            if (ax !== undefined || ay !== undefined) {
+              const cur = chunks[chunks.length - 1] as Chunk;
+              chunks.push({ x: ax ?? cur.x, y: ay ?? cur.y + lineDy, runs: [] });
+              lineDy = 0;
+              buf = null;
+            }
+            if (buf === null || ddx !== 0 || ddy !== 0) {
+              buf = { text: '', st: s, dx: ddx, dy: ddy };
+              (chunks[chunks.length - 1] as Chunk).runs.push(buf);
+              lineDy += ddy;
+            }
+            buf.text += ch;
+          }
+        } else if (c.tag === 'tspan' || c.tag === 'a') {
+          if (styleAttrs(c).display?.trim().toLowerCase() === 'none') continue;
+          if (c.tag === 'tspan') frames.push(frameOf(c));
+          walk(c, inherit(s, c, defs));
+          if (c.tag === 'tspan') frames.pop();
+        } else if (c.tag === 'textpath') {
+          if (styleAttrs(c).display?.trim().toLowerCase() === 'none') continue;
+          const runs: Array<{ text: string; st: Style }> = [];
+          const gather = (p: XmlNode, ps: Style) => {
+            for (const k of p.content) {
+              if (typeof k === 'string') {
+                const t = collapse(k, runs[runs.length - 1]);
+                if (t) runs.push({ text: t, st: ps });
+              } else if ((k.tag === 'tspan' || k.tag === 'a') && styleAttrs(k).display?.trim().toLowerCase() !== 'none') gather(k, inherit(ps, k, defs));
+            }
+          };
+          gather(c, inherit(s, c, defs));
+          const tail = runs[runs.length - 1];
+          if (tail) tail.text = tail.text.replace(/ $/, '');
+          onPaths.push({ node: c, runs });
+        }
+      }
+    };
+    walk(node, st);
+    for (const chunk of chunks) {
+      const last = chunk.runs[chunk.runs.length - 1];
+      if (last) last.text = last.text.replace(/ $/, '');
+      const runs = chunk.runs.filter((r) => r.text !== '');
+      if (runs.length === 0) continue;
+      withGraphicsState(ctx, () => {
+        const widths = runs.map((r) => {
+          ctx.applyFont(fontOf(r.st));
+          return ctx.measureText(r.text);
+        });
+        // dx·dy는 사용자 좌표의 벡터다: 행렬의 선형 부분만 적용한다
+        const shifts = runs.map((r) => [m[0] * r.dx + m[2] * r.dy, m[1] * r.dx + m[3] * r.dy] as const);
+        const total = widths.reduce((a, w) => a + w, 0);
+        const anchor = (runs[0] as Run).st.textAnchor;
+        let adv = anchor === 'middle' ? -total / 2 : anchor === 'end' ? -total : 0;
+        let [px, py] = apply(m, chunk.x, chunk.y);
+        // jsPDF의 angle은 도 단위, 양수가 반시계 방향이다
+        const angle = Math.abs(rot) > 1e-9 ? { angle: (-rot * 180) / Math.PI } : {};
+        runs.forEach((r, i) => {
+          px += (shifts[i] as readonly [number, number])[0];
+          py += (shifts[i] as readonly [number, number])[1];
+          if (r.st.fill !== null && r.st.visible) {
+            const [tx, ty] = [px + adv * cos, py + adv * sin];
+            withTextAlpha(r.st, () => {
+              ctx.applyFont(fontOf(r.st));
+              doc.setTextColor(r.st.fill as string);
+              doc.text(r.text, coords.tx(tx), coords.tx(ty), { baseline: 'alphabetic', align: 'left', ...angle });
+            });
+          }
+          adv += widths[i] as number;
+        });
+      });
+    }
+    // <textPath>: 글자를 하나씩, 글자 가운데가 놓이는 패스 지점의 접선 방향으로 그린다. 가운데가 패스 밖이면 그리지 않는다 (SVG 규칙)
+    const k = scaleOf(m) || 1;
+    for (const tp of onPaths) {
+      const ref = (tp.node.attrs.href ?? tp.node.attrs['xlink:href'] ?? '').replace(/^#/, '');
+      const pathNode = pathsById.get(ref);
+      if (!pathNode || tp.runs.length === 0) continue;
+      const line = flattenPath(parsePathData(pathNode.attrs.d ?? ''), parseTransform(pathNode.attrs.transform));
+      const total = line.length > 0 ? (line[line.length - 1] as PathPoint).len : 0;
+      if (total <= 0) continue;
+      withGraphicsState(ctx, () => {
+        const glyphs: Array<{ ch: string; st: Style; w: number }> = [];
+        for (const r of tp.runs) {
+          ctx.applyFont(fontOf(r.st));
+          for (const ch of Array.from(r.text)) glyphs.push({ ch, st: r.st, w: ctx.measureText(ch) / k });
+        }
+        const width = glyphs.reduce((a, g) => a + g.w, 0);
+        const so = tp.node.attrs.startoffset?.trim();
+        const offset = so === undefined ? 0 : so.endsWith('%') ? (num(so) / 100) * total : num(so);
+        const anchor = (tp.runs[0] as { st: Style }).st.textAnchor;
+        let pos = offset + (anchor === 'middle' ? -width / 2 : anchor === 'end' ? -width : 0);
+        for (const g of glyphs) {
+          const mid = pos + g.w / 2;
+          pos += g.w;
+          if (mid < 0 || mid > total || g.ch === ' ' || g.st.fill === null || !g.st.visible) continue;
+          const at = pointOnPath(line, mid);
+          const [px, py] = apply(m, at.x - (at.tx * g.w) / 2, at.y - (at.ty * g.w) / 2);
+          const ang = Math.atan2(m[1] * at.tx + m[3] * at.ty, m[0] * at.tx + m[2] * at.ty);
+          withTextAlpha(g.st, () => {
+            ctx.applyFont(fontOf(g.st));
+            doc.setTextColor(g.st.fill as string);
+            doc.text(g.ch, coords.tx(px), coords.tx(py), { baseline: 'alphabetic', align: 'left', ...(Math.abs(ang) > 1e-9 ? { angle: (-ang * 180) / Math.PI } : {}) });
+          });
+        }
+      });
+    }
   };
 
   const visit = (node: XmlNode, parentStyle: Style, parentM: Matrix) => {
     if (node.tag === 'defs' || node.tag === 'clippath' || node.tag === 'title' || node.tag === 'desc' || node.tag === 'metadata' || node.tag === 'style') return;
+    // display:none은 이 요소와 자식 전부를 그리지 않는다 (상속 값이 아니라 자식이 되돌릴 수 없다)
+    if (styleAttrs(node).display?.trim().toLowerCase() === 'none') return;
     const st = inherit(parentStyle, node, defs);
     const m = mul(parentM, parseTransform(node.attrs.transform));
-    const clipRef = /^url\(#([^)]+)\)/.exec(node.attrs['clip-path'] ?? '');
+    const clipRef = /^url\(\s*['"]?#([^)'"]+)['"]?\s*\)/.exec(node.attrs['clip-path'] ?? '');
     const clip = clipRef ? clips.get(clipRef[1] as string) : undefined;
     const body = () => {
       switch (node.tag) {
@@ -694,7 +1033,7 @@ export function paintSvgVector(ctx: PdfRenderContext, svg: string, rect: Rect, o
           const y = num(node.attrs.y);
           const w = dim(node.attrs.width, vw);
           const h = dim(node.attrs.height, vh);
-          const nvb = (node.attrs.viewbox ?? '').split(/[\s,]+/).filter(Boolean).map(Number);
+          const nvb = viewBoxOf(node.attrs.viewbox);
           let nm = mul(m, [1, 0, 0, 1, x, y]);
           if (nvb.length === 4) {
             const nsx = w / ((nvb[2] as number) || 1);
@@ -717,20 +1056,27 @@ export function paintSvgVector(ctx: PdfRenderContext, svg: string, rect: Rect, o
         case 'path':
           paintPath(parsePathData(node.attrs.d ?? ''), st, m, false);
           break;
-        case 'rect':
-          paintPath(
-            rectSegs(num(node.attrs.x), num(node.attrs.y), num(node.attrs.width), num(node.attrs.height), node.attrs.rx === undefined ? undefined : num(node.attrs.rx), node.attrs.ry === undefined ? undefined : num(node.attrs.ry)),
-            st,
-            m,
-            true,
-          );
+        case 'rect': {
+          // 너비·높이가 0 이하면 그리지 않는다 (SVG 2 §10.2: 0은 렌더링 끔, 음수는 오류)
+          const w = num(node.attrs.width);
+          const h = num(node.attrs.height);
+          if (w > 0 && h > 0) paintPath(rectSegs(num(node.attrs.x), num(node.attrs.y), w, h, radiusOf(node.attrs.rx), radiusOf(node.attrs.ry)), st, m, true);
           break;
-        case 'circle':
-          paintPath(ellipseSegs(num(node.attrs.cx), num(node.attrs.cy), num(node.attrs.r), num(node.attrs.r)), st, m, true);
+        }
+        case 'circle': {
+          const r = num(node.attrs.r);
+          if (r > 0) paintPath(ellipseSegs(num(node.attrs.cx), num(node.attrs.cy), r, r), st, m, true);
           break;
-        case 'ellipse':
-          paintPath(ellipseSegs(num(node.attrs.cx), num(node.attrs.cy), num(node.attrs.rx), num(node.attrs.ry)), st, m, true);
+        }
+        case 'ellipse': {
+          // rx·ry 한쪽이 auto(또는 없음)면 다른 쪽 값을 쓴다 (SVG 2 §10.4). 0 이하면 그리지 않는다
+          const rxv = radiusOf(node.attrs.rx);
+          const ryv = radiusOf(node.attrs.ry);
+          const rx = rxv ?? ryv ?? 0;
+          const ry = ryv ?? rxv ?? 0;
+          if (rx > 0 && ry > 0) paintPath(ellipseSegs(num(node.attrs.cx), num(node.attrs.cy), rx, ry), st, m, true);
           break;
+        }
         case 'line':
           paintPath([{ op: 'm', x: num(node.attrs.x1), y: num(node.attrs.y1) }, { op: 'l', x: num(node.attrs.x2), y: num(node.attrs.y2) }], { ...st, fill: null }, m, false);
           break;

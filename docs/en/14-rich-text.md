@@ -12,7 +12,7 @@
 
 A span is a part of a sentence with its own style. In behavon-jspdfex you write it as a nested `Text`: the outer `Text` is the paragraph, each inner `Text` is a span. The paragraph and its spans wrap as one flow, so a bold span can start on one line and continue on the next. A span starts with the style of its parent (font, size, color, underline, link) and changes only the props it sets.
 
-Two props exist for spans: `underline` draws a line under the words, and `link` makes them clickable. A link target is either a web address (`https://…`) or `#` followed by the `id` of any node in the same document, which jumps to the page where that node is.
+Two props are most useful on spans: `underline` draws a line under the words, and `link` makes them clickable. A link on the outer `Text` is one area over its whole box; a link on a span covers only the words of that span. A link target is either a web address (`https://…`) or `#` followed by the `id` of any node in the same document, which jumps to the page where that node is.
 
 If you build documents without JSX, the `t` tagged template writes the same thing in one line; see the end of "Step by step".
 
@@ -108,7 +108,7 @@ A span is a `Text`, so it accepts every prop on the [Text](./13-text.md) page. T
 - **The link does nothing.** It is a `#id` link and no node has that `id`, or the node's page was removed by an output filter. Check the `id` spelling.
 - **The link does not look like a link.** `link` adds no style. Add `underline` and `color="primary"`, or use `t.link`, which does both.
 - **`maxLines` or `align` on a span has no effect.** They are paragraph props. Move them to the outer `Text`.
-- **The underline runs under the footnote number.** It does not; footnote markers never get underline or link, even inside a linked span. See [Footnote](./15-footnote.md).
+- **Does the underline of a linked span extend under the footnote number?** No. Footnote markers never get underline or link, even inside a linked span. See [Footnote](./15-footnote.md).
 
 ## Try it
 

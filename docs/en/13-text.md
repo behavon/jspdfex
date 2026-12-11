@@ -64,7 +64,7 @@ You get one A4 page with a blue bold heading and, under it, a gray paragraph 320
 
 6. **Limit the number of lines.** `maxLines={2}` keeps two lines and ends the second with an ellipsis. The default ellipsis is three dots `...`; `ellipsis="…"` uses the single character instead. Nothing changes when the text already fits.
 
-7. **Turn off wrapping.** `wrap={false}` keeps the text on one line (a `\n` in the string still starts a new line). A line wider than the available width reports a `HORIZONTAL_OVERFLOW` diagnostic (see [Overflow diagnostics](./31-overflow-diagnostics.md)).
+7. **Turn off wrapping.** `wrap={false}` keeps the text on one line (a `\n` in the string still starts a new line). A line wider than the available width reports a `HORIZONTAL_OVERFLOW` diagnostic (see [Overflow diagnostics](./31-overflow-diagnostics.md)). With wrapping on, a line breaks at a space. It does not break at a no-break space (`\u00A0`). A span boundary is not a break point, so `ab<Text bold>cd</Text>` stays one word. Closing punctuation and footnote numbers stay on the line of the character before them, and an opening bracket stays with the character after it.
 
 8. **Size it inside a `Row`.** In a `Row` a text is as wide as its content. Give it `w` for a fixed width or `flex` to share the free space with its siblings.
 

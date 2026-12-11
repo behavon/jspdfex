@@ -98,7 +98,7 @@ The first ten rows are shared by `TextField`, `CheckBox` and `SelectField`.
 | `bg` | `string` | none | Fill color drawn by behavon-jspdfex. Any hex color or color token, with an optional `/alpha`. |
 | `radius` | `number` | `4` | Corner radius in px. |
 | `value` | `string` | `''` | Text the field starts with. |
-| `placeholder` | `string` | none | Gray hint drawn while `value` is empty. Drawn at `fontSize`, or at the theme's small size when `fontSize` is not set. |
+| `placeholder` | `string` | none | Gray hint drawn while `value` is empty, aligned like the value (`align`). Drawn at `fontSize`, or at the theme's small size when `fontSize` is not set. Characters the default font lacks are drawn with another family from `webFonts`. |
 | `multiline` | `boolean` | `false` | Lets the text wrap onto several lines. |
 | `maxLength` | `number` | none | Maximum number of characters. |
 | `align` | `'left' \| 'center' \| 'right'` | viewer default | Horizontal position of the text in the box. |

@@ -45,6 +45,7 @@ Start with [01 · Getting started](./01-getting-started.md). After that, read pa
 | 16 | [Table](./16-table.md) | Columns, widths, zebra rows, header repeat, footer, conditional colors, cells with any node |
 | 17 | [Sparkline](./17-sparkline.md) | A tiny trend line from an array of numbers |
 | 18 | [ProgressBar](./18-progress-bar.md) | A bar split into colored segments, with optional labels |
+| 42 | [Chart.js](./42-chartjs.md) | Capturing Chart.js canvases into PNG bytes for `Image` |
 
 ### Media and custom drawing
 
@@ -92,23 +93,24 @@ Start with [01 · Getting started](./01-getting-started.md). After that, read pa
 | 38 | [JSON templates](./38-json-templates.md) | Storing a document as data and filling it in later |
 | 39 | [DSL without JSX](./39-dsl-without-jsx.md) | Writing the same documents in plain `.ts` files |
 
-### React and behavon
+### Behavon and React
 
 These two pages use React for the screen and [behavon](https://github.com/behavon/behavon) for state; neither is a dependency of behavon-jspdfex. Their examples live in [`examples/react-behavon/`](../../examples/react-behavon/) and run with `npm run examples:react`.
 
 | # | Page | What you learn |
 | --- | --- | --- |
-| 40 | [React + behavon playground](./40-react-behavon-playground.md) | A React screen whose state lives in a behavon Model; every change re-renders the PDF and cancels the previous render |
+| 40 | [Behavon + React playground](./40-react-behavon-playground.md) | A React screen whose state lives in a behavon Model; every change re-renders the PDF and cancels the previous render |
 | 41 | [Worker render and 50× bench with behavon](./41-react-behavon-worker-bench.md) | A Web Worker owned by a behavon Resource, one render or fifty in a row, with a Stop button |
 
 ### Appendix
 
+- [English practice exam with open fonts](./csat-english.md): a three-page A3 sample with bundled fonts and a focused Node render command.
 - [Examples catalog](./examples-catalog.md): the larger feature sheets, showcases and sample documents under `examples/`.
 - [Manual style guide](../STYLE-GUIDE.md): for people who edit these pages.
 
 ## Running the examples
 
-- `npm run playground` opens the browser playground. Every guide example is in the list under its number. Switch **Language** between English and Korean.
+- `npm run playground` opens the browser playground. Every registered guide example (all except 36, 37, 40 and 41) is in the list under its number. Switch **Language** between English and Korean.
 - `npm run examples:render` renders every example in Node into `examples/output/en/` and `examples/output/ko/`, with an index in `examples/output/README.md`.
 - Without installing anything: the rendered PDFs and both playgrounds are online at [behavon.github.io/jspdfex](https://behavon.github.io/jspdfex/).
-- `npm run examples:react` opens the React + behavon examples (pages 40 and 41) on port 5174.
+- `npm run examples:react` opens the Behavon + React examples (pages 40 and 41) on port 5174.

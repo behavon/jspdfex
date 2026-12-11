@@ -11,7 +11,7 @@
  * jsPDF 'top' 베이스라인은 fontSize×(2−lineHeightFactor) 상수(jspdf.es.js:3915-3923)라 'alphabetic'으로 직접 찍는다.
  */
 
-import { registerNode, sliceOf, type BreakParts, type LayoutConstraints, type NodeImpl, type PdfRenderContext, type ResolvedFont } from '../core/compiler.js';
+import { pageRect, registerNode, sliceOf, type BreakParts, type LayoutConstraints, type NodeImpl, type PdfRenderContext, type ResolvedFont } from '../core/compiler.js';
 import { computeLineBaseline, type Rect, type Size } from '../core/layout-math.js';
 import { applyTextColor, withGraphicsState } from '../core/paint.js';
 import { parseColor, type ResolvedColor } from '../core/shorthand.js';
@@ -178,6 +178,8 @@ interface Run {
   style: InlineStyle;
   /** 위첨자 각주 번호 */
   sup: boolean;
+  /** 각주 번호 런이면 그 <Footnote> 노드 */
+  note?: PdfNode;
 }
 
 interface Token {
@@ -185,6 +187,8 @@ interface Token {
   run: Run;
   w: number;
   kind: 'word' | 'space' | 'break';
+  /** 이 토큰 앞에서는 줄을 끊을 수 없다 (앞 낱말 토큰과 한 묶음으로 움직인다) */
+  glue?: boolean;
 }
 
 interface Line {
@@ -209,6 +213,14 @@ interface TextLayoutData {
 }
 
 const CJK = /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
+/** 줄 첫머리에 올 수 없는 글자 (닫는 문장부호·위첨자 숫자) */
+const NO_LINE_START = /^[.,!?:;)\]}%'"’”»…·¹²³⁰⁴-⁹₀-₉。、，．！？：；）」』】〉》〕]/;
+/** 줄 끝에 올 수 없는 글자 (여는 괄호·따옴표) */
+const NO_LINE_END = /[(\[{‘“«（「『【〈《〔]$/;
+/** 줄을 끊지 않는 공백 (NBSP·FIGURE SPACE·NARROW NBSP) */
+const NB_SPACE = /([\u00a0\u2007\u202f]+)/;
+/** 줄을 끊을 수 있는 공백: \s에서 위 셋을 뺀 것 */
+const BREAK_SPACE = /([^\S\u00a0\u2007\u202f]+)/;
 const SUP_DIGITS = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
 
 /** 런의 글자 중 폰트에 없는 것을 폴백 패밀리로 쪼갠다. */
@@ -244,11 +256,19 @@ function splitByGlyphSupport(run: Run, ctx: PdfRenderContext): Run[] {
   return out;
 }
 
+/** 한 줄 글자를 글리프가 있는 글꼴별 조각으로 나눈다 (Text와 같은 폴백 순서). placeholder·차트 라벨처럼 Text 노드를 거치지 않고 그리는 글자용 */
+export function splitByFont(text: string, font: ResolvedFont, ctx: PdfRenderContext): Array<{ text: string; font: ResolvedFont }> {
+  const style: InlineStyle = { font, requested: font.style, color: parseColor('text', ctx.tokens), underline: false, link: undefined };
+  return splitByGlyphSupport({ text, style, sup: false }, ctx).map((r) => ({ text: r.text, font: r.style.font }));
+}
+
 function collectRuns(node: PdfNode, style: InlineStyle, ctx: PdfRenderContext, out: Run[]): void {
   for (const child of node.children) {
     if (typeof child === 'string') {
       out.push(...splitByGlyphSupport({ text: child, style, sup: false }, ctx));
     } else if (child.type === 'footnote') {
+      if (ctx.docState.skippedFootnotes.has(child)) continue;
+      ctx.docState.droppedFootnotes.delete(child);
       const entries = ctx.docState.footnotes;
       // 각주 번호는 이 문서의 측정 1회차에 확정한다 (재측정 시 재사용). 문서(docState) 단위라 다른 렌더에 번호가 새지 않는다.
       const key = child as PdfNode;
@@ -268,6 +288,7 @@ function collectRuns(node: PdfNode, style: InlineStyle, ctx: PdfRenderContext, o
         text: useSup ? Array.from(digits).map((d) => SUP_DIGITS[Number(d)] as string).join('') : digits,
         style: { ...style, font: useSup ? style.font : supFont, underline: false, link: undefined },
         sup: !useSup,
+        note: key,
       });
     } else if (child.type === 'text') {
       collectRuns(child, styleFrom(child.props as TextProps, style, ctx), ctx, out);
@@ -293,32 +314,59 @@ function tokenize(runs: Run[], ctx: PdfRenderContext): Token[] {
     }
     return w;
   };
+  // 낱말 토큰을 넣으면서 앞 토큰과 붙는지 정한다. 공백·줄바꿈이 사이에 있으면 붙지 않는다
+  let forceGlue = false;
+  const word = (run: Run, text: string, nb = false) => {
+    const prev = tokens[tokens.length - 1];
+    let glue = false;
+    if (prev && prev.kind === 'word') {
+      const a = prev.text.slice(-1);
+      const b = Array.from(text)[0] as string;
+      glue =
+        forceGlue || nb || // 끊지 않는 공백의 앞뒤
+        (!CJK.test(a) && !CJK.test(b)) || // 공백 없이 이어진 낱말이 런 경계로 갈린 것 (굵게·첨자 섞인 'H₂O', 다른 런의 마침표)
+        run.sup || NO_LINE_START.test(b) || // 닫는 문장부호·첨자·각주 번호는 앞 글자를 따라간다
+        NO_LINE_END.test(a); // 여는 괄호 뒤
+    }
+    tokens.push({ text, run, w: measure(run, text), kind: 'word', ...(glue ? { glue } : {}) });
+    forceGlue = nb;
+  };
   for (const run of runs) {
     const parts = run.text.split('\n');
     parts.forEach((part, pi) => {
-      if (pi > 0) tokens.push({ text: '', run, w: 0, kind: 'break' });
-      for (const piece of part.split(/(\s+)/)) {
+      if (pi > 0) {
+        tokens.push({ text: '', run, w: 0, kind: 'break' });
+        forceGlue = false;
+      }
+      for (const piece of part.split(BREAK_SPACE)) {
         if (piece.length === 0) continue;
-        if (/^\s+$/.test(piece)) {
+        if (!NB_SPACE.test(piece) && /^\s+$/.test(piece)) {
           tokens.push({ text: piece, run, w: measure(run, piece), kind: 'space' });
+          forceGlue = false;
           continue;
         }
-        if (CJK.test(piece)) {
-          // 한글·CJK는 글자 사이 어디서나 줄을 바꿀 수 있다
-          let latin = '';
-          const flushLatin = () => {
-            if (latin) tokens.push({ text: latin, run, w: measure(run, latin), kind: 'word' });
-            latin = '';
-          };
-          for (const ch of Array.from(piece)) {
-            if (CJK.test(ch)) {
-              flushLatin();
-              tokens.push({ text: ch, run, w: measure(run, ch), kind: 'word' });
-            } else latin += ch;
+        for (const seg of piece.split(NB_SPACE)) {
+          if (seg.length === 0) continue;
+          if (NB_SPACE.test(seg)) {
+            // 끊지 않는 공백: 보통 공백 폭으로 그리되 낱말처럼 다뤄 줄 끝에서 잘리지도, 여기서 줄이 갈리지도 않는다
+            word(run, ' '.repeat(seg.length), true);
+          } else if (CJK.test(seg)) {
+            // 한글·CJK는 글자 사이 어디서나 줄을 바꿀 수 있다
+            let latin = '';
+            const flushLatin = () => {
+              if (latin) word(run, latin);
+              latin = '';
+            };
+            for (const ch of Array.from(seg)) {
+              if (CJK.test(ch)) {
+                flushLatin();
+                word(run, ch);
+              } else latin += ch;
+            }
+            flushLatin();
+          } else {
+            word(run, seg);
           }
-          flushLatin();
-        } else {
-          tokens.push({ text: piece, run, w: measure(run, piece), kind: 'word' });
         }
       }
     });
@@ -380,9 +428,13 @@ function breakTokens(tokens: Token[], maxW: number, wrap: boolean): RawLine[] {
       curW += t.w;
       continue;
     }
+    // t 앞에서 끊을 수 없으면 붙은 묶음의 첫 토큰까지 되돌아가 함께 다음 줄로 보낸다. 묶음이 줄 전체면 보낼 곳이 없으므로 t 앞에서 끊는다
+    let k = cur.length;
+    while (k > 0 && (k === cur.length ? t.glue : (cur[k] as Token).glue)) k--;
+    const carried = k > 0 ? cur.splice(k) : [];
     flush(false);
-    cur.push(t);
-    curW = t.w;
+    cur = [...carried, t];
+    curW = cur.reduce((s, x) => s + x.w, 0);
   }
   if (cur.length > 0 || lines.length === 0) flush(false);
   return lines;
@@ -397,16 +449,17 @@ function ellipsize(body: Token[], maxW: number, ellipsis: string, ctx: PdfRender
   const out = [...body];
   while (out.length > 0 && widthOf(out) + ellW > maxW + EPS) {
     const t = out[out.length - 1] as Token;
-    if (t.kind === 'word' && t.text.length > 1 && widthOf(out.slice(0, -1)) + ellW <= maxW) {
-      // 마지막 단어 안에서 이진 탐색
+    const chars = Array.from(t.text);
+    if (t.kind === 'word' && chars.length > 1 && widthOf(out.slice(0, -1)) + ellW <= maxW) {
+      // 마지막 단어 안에서 코드포인트 단위로 이진 탐색 (서로게이트 쌍을 가르지 않는다)
       let lo = 0;
-      let hi = t.text.length - 1;
+      let hi = chars.length - 1;
       let best = '';
       // 잘린 단어 앞의 공백도 그려지므로 base에 넣는다 (widthOf는 끝 공백을 빼서 줄이 공백 폭만큼 maxW를 넘었다)
       const base = out.slice(0, -1).reduce((s, tk) => s + tk.w, 0);
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
-        const cand = t.text.slice(0, mid);
+        const cand = chars.slice(0, mid).join('');
         ctx.applyFont(t.run.style.font);
         const w = ctx.measureText(cand);
         if (base + w + ellW <= maxW) {
@@ -424,7 +477,14 @@ function ellipsize(body: Token[], maxW: number, ellipsis: string, ctx: PdfRender
     out.pop();
   }
   while (out.length > 0 && (out[out.length - 1] as Token).kind === 'space') out.pop();
-  out.push({ text: ellipsis, run, w: ellW, kind: 'word' });
+  // 말줄임표는 마지막 토큰의 런을 그대로 쓴다 (같은 런이어야 앞 글자와 한 번에 그려진다).
+  // 그 런이 각주 번호일 때만 번호 표시를 뗀 런으로 바꾼다: 그대로 쓰면 잘린 각주가 보이는 것으로 세어진다
+  let ellRun = run;
+  if (run.note) {
+    const { note: _note, ...plain } = run;
+    ellRun = plain;
+  }
+  out.push({ text: ellipsis, run: ellRun, w: ellW, kind: 'word' });
   return out;
 }
 
@@ -432,6 +492,7 @@ function layoutLines(node: PdfNode<TextProps>, ctx: PdfRenderContext, maxW: numb
   const props = node.props;
   const rootStyle = styleFrom(props, null, ctx);
   const runs: Run[] = [];
+  const seqBefore = ctx.docState.footnoteSeq;
   currentOwner = node;
   collectRuns(node, rootStyle, ctx, runs);
   currentOwner = null;
@@ -452,6 +513,27 @@ function layoutLines(node: PdfNode<TextProps>, ctx: PdfRenderContext, maxW: numb
     });
     kept.push({ tokens: ellipsize(rest, maxW, ellipsis, ctx), hard: false });
     rawLines = kept;
+    // 잘려서 번호 표시가 안 보이는 각주는 쪽 아래에도 내지 않는다 (본문에 가리키는 곳이 없는 각주가 남는다)
+    const entries = ctx.docState.footnotes.get(node);
+    if (entries) {
+      const shown = new Set<PdfNode>();
+      for (const l of rawLines) for (const t of l.tokens) if (t.run.note) shown.add(t.run.note);
+      const cut = entries.filter((e) => !shown.has(e.node));
+      if (cut.length > 0) {
+        const left = entries.filter((e) => shown.has(e.node));
+        if (left.length > 0) ctx.docState.footnotes.set(node, left);
+        else ctx.docState.footnotes.delete(node);
+        // 이번 측정에서 새로 받은 번호이고 남은 각주보다 모두 뒤면 번호를 되돌려 다음 각주가 이어 받게 한다
+        const fresh = cut.every((e) => e.n > seqBefore) && cut.every((e) => left.every((k) => k.n < e.n));
+        if (fresh && ctx.docState.footnoteSeq === seqBefore + entries.filter((e) => e.n > seqBefore).length) {
+          for (const e of cut) ctx.docState.footnoteNumbers.delete(e.node);
+          ctx.docState.footnoteSeq -= cut.length;
+        } else {
+          // 번호가 이미 굳었다 (넓은 폭으로 먼저 재는 동안 뒤 각주가 다음 번호를 받았다). 세션이 이 각주를 빼고 다시 배치한다
+          for (const e of cut) ctx.docState.droppedFootnotes.add(e.node);
+        }
+      }
+    }
   }
   const factor = props.lineHeight ?? ctx.theme.font.lineHeight;
   const fallbackSize = rootStyle.font.sizePx;
@@ -557,8 +639,9 @@ const textImpl: NodeImpl<TextProps> = {
             doc.setLineWidth(coords.tx(Math.max(0.5, style.font.sizePx * 0.06)));
             doc.line(coords.tx(seg.x), coords.tx(uy), coords.tx(seg.x + advance), coords.tx(uy), 'S');
           }
-          if (style.link && word.length > 0 && !ctx.dryRun) {
-            ctx.docState.pendingLinks.push({ page: ctx.docState.currentPage, rect: { x: seg.x, y: baseY - style.font.sizePx, w: seg.w, h: style.font.sizePx * 1.3 }, target: style.link });
+          // 바깥 Text의 link는 노드 상자 하나로 남는다(compiler). 단어별 영역은 자기 link를 단 스팬만 남긴다.
+          if (style.link && style.link !== props.link && word.length > 0 && !ctx.dryRun) {
+            ctx.docState.pendingLinks.push({ page: ctx.docState.currentPage, rect: pageRect(ctx.docState, { x: seg.x, y: baseY - style.font.sizePx, w: seg.w, h: style.font.sizePx * 1.3 }), target: style.link });
           }
         }
         if (line.charSpace > 0) doc.setCharSpace(0);

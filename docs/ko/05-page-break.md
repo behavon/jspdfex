@@ -1,4 +1,4 @@
-# Page break (페이지 나눔)
+# Page break (페이지 나누기)
 
 > `PageBreak`는 `Flow`의 현재 페이지를 끝내고, `breakPolicy`는 블록이 페이지 끝에서 잘릴 수 있는지, `boxBreak`는 잘린 카드를 어떻게 마감할지 정합니다.
 
@@ -14,7 +14,7 @@
 
 `PageBreak`는 크기가 없는 블록으로, 자기가 선 자리에서 페이지를 끝냅니다. 다음 블록은 새 페이지 맨 위에서 시작합니다. 머리글과 바닥글이 받는 문자열인 `sectionTitle`을 새로 정할 수도 있어서, 장이 바뀌면 제목도 바뀝니다.
 
-`breakPolicy`는 어느 블록에나 줄 수 있는 속성으로, 블록이 남은 공간에 들어가지 않을 때 어떻게 할지 정합니다. `keepTogether`는 통째로 다음 페이지로 옮기고, `split`은 잘라서 나머지를 다음 페이지에 이어 가며, `avoidBreakAfter`는 뒤따르는 블록과 같은 페이지에 머물게 합니다. 제목에 필요한 것이 마지막 것입니다.
+`breakPolicy`는 어느 블록에나 줄 수 있는 속성으로, 블록이 남은 공간에 들어가지 않을 때 어떻게 할지 정합니다. `keepTogether`는 통째로 다음 페이지로 옮기고, `split`은 잘라서 나머지를 다음 페이지에 이어 가며, `avoidBreakAfter`는 뒤따르는 블록과 같은 페이지에 머물게 합니다. 제목에는 이 마지막 정책을 씁니다.
 
 `boxBreak`는 잘리는 블록이 `bg`·`border`·`radius`를 가질 때만 의미가 있습니다. `slice`는 페이지 끝에서 열리고 이어지는 카드 하나로 그리고, `clone`은 조각마다 완전한 카드로 그립니다.
 
@@ -58,7 +58,7 @@ await downloadPdf(<Report rows={rows} />, 'page-break.pdf');
    </Col>
    ```
 
-5. **제목을 뒤따르는 내용과 함께 둡니다.** 제목에 `breakPolicy="avoidBreakAfter"`를 주면 다음 블록의 시작 부분도 여기에 들어갈 때만 이 페이지에 머뭅니다. 아니면 제목이 다음 블록과 함께 다음 페이지로 갑니다. 빈 페이지에서는 그냥 놓입니다.
+5. **제목을 뒤따르는 내용과 함께 둡니다.** 제목에 `breakPolicy="avoidBreakAfter"`를 주면 다음 블록의 시작 부분도 여기에 들어갈 때만 이 페이지에 머뭅니다. 아니면 제목이 다음 블록과 함께 다음 페이지로 갑니다. 빈 페이지에서는 그냥 놓입니다. 제목이 페이지 끝에 홀로 남거나(예: `Section` 조각의 마지막 자식), 빈 페이지에 놓였는데 뒤 내용이 다음 페이지로 가면 `HEADING_SEPARATED` 경고(`severity: 'warning'`)가 진단에 남습니다. 경고는 `strictLayout`이나 `hasOverflow`에서 실패로 세지 않습니다.
 
    ```tsx
    <Text size={18} bold breakPolicy="avoidBreakAfter">2. 상세</Text>
@@ -95,9 +95,10 @@ await downloadPdf(<Report rows={rows} />, 'page-break.pdf');
 - **Flow 맨 앞의 `PageBreak`가 아무 일도 하지 않습니다.** 의도된 동작입니다. 맨 앞이나 연달은 `PageBreak`는 `sectionTitle`만 바꾸고 빈 페이지를 남기지 않습니다.
 - **새 페이지의 머리글이 여전히 옛 제목입니다.** `sectionTitle`은 제목 `Text`가 아니라 `PageBreak`에 줍니다. `sectionTitle`을 가진 것은 `Flow`와 `PageBreak`만입니다.
 - **카드가 다음 페이지로 넘어가고 반 페이지가 비어 있습니다.** 정책이 `keepTogether`입니다. `Section`을 쓰거나 `Col`에 `breakPolicy="split"`을 주세요.
+- **잘린 카드가 `justify`와 `reverse`를 따르지 않습니다.** 잘린 `Col`이나 `Section`의 조각은 자식을 적힌 순서대로 위에서부터 쌓습니다. `justify`와 `reverse`는 한 덩어리로 남는 상자에 쓰세요.
 - **`Row`나 `Image`에 준 `split`이 효과가 없습니다.** `Col`·`Section`·`Text`·`Table`만 잘릴 수 있습니다. 긴 내용이 `Flow` 바로 아래의 세로 자식 묶음이 되도록 구조를 바꾸세요.
 - **Section 안의 표가 행 단위로 잘리지 않습니다.** Section은 자식 사이에서 잘리고 표는 자식 하나입니다. 표를 Section 밖, `Flow` 바로 아래로 옮기세요.
-- **`UNBREAKABLE_OVERFLOW` 경고가 납니다.** 블록 하나, 또는 잘릴 수 있는 블록의 첫 자식이 빈 페이지보다 큽니다. 그대로 놓이며 여백을 넘어 흘러나옵니다. 더 작게 만들거나 자식을 더 나누세요.
+- **진단에 `UNBREAKABLE_OVERFLOW` 오류가 납니다.** 블록 하나, 또는 잘릴 수 있는 블록의 첫 자식이 빈 페이지보다 큽니다. 그대로 놓이며 여백을 넘어 흘러나옵니다. 더 작게 만들거나 자식을 더 나누세요.
 
 ## 직접 해보기
 
@@ -110,5 +111,5 @@ await downloadPdf(<Report rows={rows} />, 'page-break.pdf');
 - [Flow](./03-flow.md): 이 속성들이 작용하는 흐름과 머리글의 `sectionTitle`.
 - [Section과 북마크](./04-section-and-bookmarks.md): 기본으로 잘리는 블록.
 - [Table](./16-table.md): 표가 행 단위로 잘리고 머리글 행을 반복하는 방식.
-- [넘침 진단](./31-overflow-diagnostics.md): `UNBREAKABLE_OVERFLOW`와 다른 경고의 뜻.
+- [넘침 진단](./31-overflow-diagnostics.md): `UNBREAKABLE_OVERFLOW`와 다른 진단의 뜻, 제목이 홀로 남을 때의 `HEADING_SEPARATED`.
 - [배경·테두리·반경](./10-background-border-radius.md): `boxBreak`가 마감하는 장식.

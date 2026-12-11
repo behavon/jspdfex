@@ -327,6 +327,10 @@ describe('AcroForm fields (docs/ko/22~24)', () => {
     expect(fieldObj(t, 'on')).toContain('/FT /Btn');
     expect(fieldObj(t, 'on')).toContain('/AS /On');
     expect(fieldObj(t, 'off')).toContain('/AS /Off');
+    // 회귀: 값(/V)도 상태를 따른다. jsPDF 기본값 /V /On이 꺼진 상자에 남으면 양식 데이터가 "체크됨"으로 나온다
+    expect(fieldObj(t, 'on')).toContain('/V /On');
+    expect(fieldObj(t, 'off')).toContain('/V /Off');
+    expect(fieldObj(t, 'off')).not.toContain('/V /On');
   });
   it('CheckBox w=28 h 생략 → 28×28; radius는 테두리 패스에만', async () => {
     const [x1, y1, x2, y2] = fieldRect(await render(page(Row({ align: 'start' }, CheckBox({ name: 'big', w: 28 })))), 'big');

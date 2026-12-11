@@ -21,7 +21,7 @@ import { realpathSync } from 'node:fs';
 const REPO = realpathSync.native(fileURLToPath(new URL('../..', import.meta.url))).replace(/\\/g, '/');
 const here = (p) => `${REPO}/${p}`;
 /** 테스트가 읽는 저장소 밖 경로 (있으면 쓰고, 없으면 해당 테스트가 스스로 건너뛴다) */
-const EXTRA_READ_ROOTS = ['C:/workspace2024/guardbraingop/GuardBrain/additionals/htdocs/assets/font'];
+const EXTRA_READ_ROOTS = [];
 
 /** 브라우저에서 돌리지 않는 파일과 이유 */
 export const BROWSER_EXCLUDE = {
@@ -105,7 +105,7 @@ const server = await createServer({
   esbuild: { jsx: 'automatic', jsxImportSource: 'behavon-jspdfex' },
   plugins: [shimServer],
   server: { port: Number(process.env.PORT ?? 5179), strictPort: false, fs: { strict: false } },
-  optimizeDeps: { include: ['jspdf', 'chai', 'vitest > expect-type', 'vitest > picomatch', 'pathe'], exclude: ['vitest'] },
+  optimizeDeps: { include: ['jspdf', 'chart.js', 'chai', 'vitest > expect-type', 'vitest > picomatch', 'pathe'], exclude: ['vitest'] },
 });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');

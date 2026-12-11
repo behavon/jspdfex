@@ -6,12 +6,13 @@
  *  - <TableOfContents>: bookmark 노드들의 확정 페이지 번호 + 점선 리더 + 클릭 점프 링크.
  */
 
-import { registerNode, type LayoutConstraints, type NodeImpl, type PdfRenderContext } from '../core/compiler.js';
+import { pageRect, registerNode, type LayoutConstraints, type NodeImpl, type PdfRenderContext } from '../core/compiler.js';
 import type { Rect, Size } from '../core/layout-math.js';
 import { applyTextColor, withGraphicsState } from '../core/paint.js';
 import { parseColor, type GridTrackSpec } from '../core/shorthand.js';
 import { defineContainer, defineLeaf, type PdfChild, type PdfNode } from '../core/vnode.js';
 import { measureBox, paintBox, type BoxProps, type NodeMetaProps } from './box.js';
+import { splitByFont } from './text.js';
 
 export interface DocumentProps {
   title?: string;
@@ -173,9 +174,15 @@ const tocImpl: NodeImpl<TableOfContentsProps> = {
         const x = rect.x + row.depth * d.indent;
         ctx.applyFont(font);
         const pw = ctx.measureText(pageText);
-        const tw = ctx.measureText(row.title);
+        // 기본 패밀리에 없는 글자(라틴 글꼴이 먼저인 설정의 한글 제목 등)는 Text처럼 폴백 패밀리로 그린다
         applyTextColor(ctx, color);
-        doc.text(row.title, coords.tx(x), coords.tx(baseline), { baseline: 'alphabetic', align: 'left' });
+        let tw = 0;
+        for (const part of splitByFont(row.title, font, ctx)) {
+          ctx.applyFont(part.font);
+          doc.text(part.text, coords.tx(x + tw), coords.tx(baseline), { baseline: 'alphabetic', align: 'left' });
+          tw += ctx.measureText(part.text);
+        }
+        ctx.applyFont(font);
         applyTextColor(ctx, pageColor);
         doc.text(pageText, coords.tx(rect.x + rect.w - pw), coords.tx(baseline), { baseline: 'alphabetic', align: 'left' });
         if ((p.leader ?? 'dotted') === 'dotted') {
@@ -190,7 +197,7 @@ const tocImpl: NodeImpl<TableOfContentsProps> = {
           }
         }
         if (page > 0 && !ctx.dryRun) {
-          ctx.docState.pendingLinks.push({ page: ctx.docState.currentPage, rect: { x: rect.x, y, w: rect.w, h: row.h }, target: `#page:${page}` });
+          ctx.docState.pendingLinks.push({ page: ctx.docState.currentPage, rect: pageRect(ctx.docState, { x: rect.x, y, w: rect.w, h: row.h }), target: `#page:${page}` });
         }
         y += row.h + d.rowGap;
       }

@@ -57,7 +57,7 @@ A4 한 페이지에 KPI 카드 세 장이 나옵니다. 그리드에는 파란 �
    <Col flag={['slot', 'focus']} flagStyle={{ focus: { border: '1 solid #DB2777', showLabel: true } }} />
    ```
 
-6. **문서 전체에서 플래그 이름을 꾸밉니다.** 렌더링 설정의 `flagStyles`는 이름을 스타일에 대응시킵니다. 프리셋을 덮어쓰고 자기 이름을 추가합니다. 노드의 `flagStyle`이 여전히 이보다 우선합니다.
+6. **문서 전체에서 플래그 이름을 꾸밉니다.** 렌더링 설정의 `flagStyles`는 이름을 스타일에 대응시킵니다. 프리셋과 같은 이름의 항목은 그 프리셋을 통째로 바꿉니다(적지 않은 필드를 프리셋에서 가져오지 않습니다). 새 이름은 자기 플래그를 더합니다. 노드의 `flagStyle`이 여전히 이보다 우선합니다. 7단계의 문서 전체 `overflow` 층은 `overflow` 스타일에 `onlyOnOverflow`를 적지 않아도 넘침이 있는 노드에만 그립니다.
 
    ```tsx
    await renderPdf(<Report />, {
@@ -66,7 +66,7 @@ A4 한 페이지에 KPI 카드 세 장이 나옵니다. 그리드에는 파란 �
    });
    ```
 
-7. **모든 넘침을 점등합니다.** `flags: ['overflow']`는 레이아웃 진단이 있는 모든 노드에 빨간 프리셋을 칠합니다. 노드에 `flag`가 없어도 됩니다. [넘침 진단](./31-overflow-diagnostics.md)과 함께 써서 메시지가 가리키는 곳을 확인하세요.
+7. **모든 넘침을 점등합니다.** `flags: ['overflow']`는 넘침(`error`) 진단이 있는 모든 노드에 빨간 프리셋을 칠합니다. 경고만 있는 노드는 칠하지 않습니다. 노드에 `flag`가 없어도 됩니다. [넘침 진단](./31-overflow-diagnostics.md)과 함께 써서 메시지가 가리키는 곳을 확인하세요.
 
 ## 옵션
 
@@ -83,7 +83,7 @@ A4 한 페이지에 KPI 카드 세 장이 나옵니다. 그리드에는 파란 �
 | 옵션 | 타입 | 기본값 | 하는 일 |
 | --- | --- | --- | --- |
 | `flags` | `string[] \| boolean` | `[]` | 그릴 이름들. `true`나 `['*']`는 전부. 비어 있으면 아무것도 그리지 않고 바이트도 늘지 않습니다. |
-| `flagStyles` | `Record<string, FlagLayerStyle>` | 프리셋 | 플래그 이름별 스타일. 프리셋 다섯 개 위에 덧씌워집니다. |
+| `flagStyles` | `Record<string, FlagLayerStyle>` | 프리셋 | 플래그 이름별 스타일. 같은 이름의 프리셋을 통째로 바꾸고, 나머지 프리셋은 그대로 둡니다. |
 
 `FlagLayerStyle`의 필드:
 
@@ -93,7 +93,7 @@ A4 한 페이지에 KPI 카드 세 장이 나옵니다. 그리드에는 파란 �
 | `bg` | `string` | – | 노드 위(또는 아래)의 배경색. 예: `'#16A34A/6'`. |
 | `showLabel` | `boolean` | `false` | `label`(또는 플래그 이름)을 적은 배지를 그립니다. |
 | `showSize` | `boolean` | `false` | 배지에 px 단위 `W×H`를 덧붙입니다. |
-| `placement` | `'overlay' \| 'underlay'` | `'overlay'` | 노드 뒤에(맨 위에) 그릴지, 노드 앞에(배경 아래에) 그릴지. |
+| `placement` | `'overlay' \| 'underlay'` | `'overlay'` | 노드를 그린 다음에(맨 위에) 그릴지, 그리기 전에(배경 아래에) 그릴지. |
 | `onlyOnOverflow` | `boolean` | `false` | 노드에 넘침 진단이 있을 때만 그립니다. `overflow` 프리셋에 설정돼 있습니다. |
 
 프리셋 다섯 개를 `flagStyles`로 적으면 다음과 같습니다.
@@ -125,5 +125,5 @@ A4 한 페이지에 KPI 카드 세 장이 나옵니다. 그리드에는 파란 �
 
 - [넘침 진단](./31-overflow-diagnostics.md): `overflow` 플래그가 무엇을 강조하고 메시지를 어떻게 읽는지.
 - [출력 필터](./33-output-filters.md): 모든 노드가 공유하는 또 다른 속성 `tag`와 `hidden`.
-- [배경·테두리·radius](./10-background-border-radius.md): `FlagLayerStyle`이 받는 테두리·색 문자열.
+- [배경·테두리·반경](./10-background-border-radius.md): `FlagLayerStyle`이 받는 테두리·색 문자열.
 - [크기와 간격](./09-sizes-and-spacing.md): 배지에 표시되는 px.

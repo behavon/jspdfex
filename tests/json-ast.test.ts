@@ -89,7 +89,7 @@ describe('JSON AST 렌더링', () => {
     const tree = dsl();
     const round = JSON.parse(JSON.stringify(tree)) as PdfNode;
     // 소스 위치(__source)는 JSX dev 런타임에서만 붙는다. DSL 트리는 그대로 같아야 한다
-    expect(round).toEqual(JSON.parse(JSON.stringify(tree)));
+    expect(round).toEqual(tree);
     expect(round.type).toBe('document');
     expect(round.children.length).toBe(1);
   });

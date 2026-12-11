@@ -10,7 +10,7 @@
 
 ## What it is
 
-Every tag you write in JSX becomes one object with three fields: `type`, the lower-case node name such as `"text"` or `"col"`; `props`, the attributes; and `children`, an array of nodes or strings. Nothing else is stored, so `JSON.stringify` and `JSON.parse` round-trip a tree without loss, as long as no prop is a function.
+Every tag you write in JSX becomes one object with three fields: `type`, the lower-case node name such as `"text"` or `"col"`; `props`, the attributes; and `children`, an array of nodes or strings. (In development builds the JSX runtime adds a fourth field, `source`, with the file and line; it is plain data too.) So `JSON.stringify` and `JSON.parse` round-trip a tree without loss, as long as no prop is a function or bytes (`Uint8Array`).
 
 That makes a document a template. You can keep it in a database or a file, let a non-developer edit the words, and fill `{{placeholders}}` with data at render time. The renderer does not know or care whether a tree came from JSX, from the function form, or from `JSON.parse`. A template can also be posted to a Web Worker, because it is a string.
 
@@ -65,7 +65,7 @@ You get one A4 page with "Invoice" in large bold text and a muted line "No. INV-
 
 4. **Keep numbers and arrays as JSON values.** Only strings are bound; numbers, booleans and arrays pass through untouched. A table is `{ "type": "table", "props": { "data": [...], "columns": [...] }, "children": [] }`. When the data array itself comes from code, paste it into the template text with `JSON.stringify(rows)` before parsing.
 
-5. **Round-trip a JSX tree.** `JSON.stringify(<Col>…</Col>)` gives a string you can store; `JSON.parse` gives back a tree that renders the same PDF. Functions are the one thing that is lost: a `Flow` `header`, a table `cell` or `format`, a conditional `color: (v) => …`, or a `Custom` `paint` becomes `undefined`. Keep such pages in JSX and put the JSON pages next to them inside the same `Document`.
+5. **Round-trip a JSX tree.** `JSON.stringify(<Col>…</Col>)` gives a string you can store; `JSON.parse` gives back a tree that renders the same PDF. Two things are lost. Functions: a `Flow` `header`, a table `cell` or `format`, a conditional `color: (v) => …`, or a `Custom` `paint` becomes `undefined`. Bytes: an `Image` `src` given as a `Uint8Array` becomes a plain object, and the render stops with an error that says so; store the picture as a data URL (`data:image/png;base64,…`) instead. Keep such pages in JSX and put the JSON pages next to them inside the same `Document`.
 
 6. **Validate before you render.** `isPdfNode(x)` checks the three-field shape. `walkNodes(tree, (node) => …)` visits every node, for example to list the `type` values a template uses. Rendering rejects an unknown `type` with its name and a root that is not `document`.
 

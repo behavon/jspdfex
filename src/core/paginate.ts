@@ -7,10 +7,11 @@
  */
 
 import { breakPartsOf, measureNode, type NodeSlice, type PdfRenderContext } from './compiler.js';
-import { balanceBand, fillBand, fillColumn, makeBlock, type Cursor, type FlowBlock } from './flow-engine.js';
+import { balanceBand, fillBand, fillColumn, leadHeight, makeBlock, policyOf, sliceHeight, type Cursor, type FlowBlock } from './flow-engine.js';
 import { resolveTracks, trackOffset, type Rect } from './layout-math.js';
 import { normalizeSpacing, parseTracks, type Spacing } from './shorthand.js';
 import { walkNodes, type PdfNode } from './vnode.js';
+import type { LayoutDiagnostic } from './diagnostics.js';
 import type { FlowMargin, FlowProps, PageProps, PageStampInfo, PaperFormat } from '../nodes/document.js';
 import { Col, type BoxProps } from '../nodes/box.js';
 import { Text } from '../nodes/text.js';
@@ -133,6 +134,49 @@ function footnoteBlock(entries: Array<{ n: number; node: PdfNode }>, ctx: PdfRen
   );
 }
 
+/**
+ * 블록을 재는 동안 나온 진단(쪽 = Flow의 첫 쪽)을, 그 노드가 놓인 쪽으로 고친다. 나뉜 Col·Section은 조각에 든 자식만,
+ * 나뉜 Table은 조각에 든 행의 셀만 이 쪽이다. 그 밖의 나뉜 블록(Text 등)은 첫 조각의 쪽을 쓴다.
+ */
+function placeDiagnostics(node: PdfNode, slice: NodeSlice | null, page: number, unplaced: Map<PdfNode, LayoutDiagnostic[]>, ctx: PdfRenderContext): void {
+  if (unplaced.size === 0) return;
+  const hit = (n: PdfNode) => {
+    const list = unplaced.get(n);
+    if (!list) return;
+    for (const d of list) ctx.diagnostics.movePage(d, page);
+    unplaced.delete(n);
+  };
+  type Cells = { head: PdfNode[]; body: Array<Array<{ node: PdfNode }>>; foot: PdfNode[] };
+  // 표의 셀 노드는 트리에 없다 (docState.tableCells에 있다)
+  const deep = (n: PdfNode) =>
+    walkNodes(n, (x) => {
+      hit(x);
+      const cells = x.type === 'table' ? (ctx.docState.tableCells.get(x) as Cells | undefined) : undefined;
+      if (cells) for (const c of [...cells.head, ...cells.body.flatMap((r) => r.map((b) => b.node)), ...cells.foot]) deep(c);
+    });
+  if (slice && (node.type === 'col' || node.type === 'section')) {
+    if (slice.isFirst) hit(node);
+    const kids = node.children.filter((c): c is PdfNode => typeof c !== 'string');
+    for (let i = slice.from; i < slice.to; i++) {
+      const k = kids[i];
+      if (k) deep(k);
+    }
+    return;
+  }
+  if (slice && node.type === 'table') {
+    const cells = ctx.docState.tableCells.get(node) as Cells | undefined;
+    if (slice.isFirst) {
+      hit(node);
+      for (const c of cells?.head ?? []) deep(c);
+    }
+    for (let i = slice.from; i < slice.to; i++) for (const b of cells?.body[i] ?? []) deep(b.node);
+    if (slice.isLast) for (const c of cells?.foot ?? []) deep(c);
+    return;
+  }
+  if (slice && !slice.isFirst) return;
+  deep(node);
+}
+
 function buildInfoNode(builder: ((info: PageStampInfo) => PdfNode | null) | undefined, info: PageStampInfo): PdfNode | null {
   return builder ? builder(info) : null;
 }
@@ -226,22 +270,40 @@ function layoutFlow(flow: PdfNode<FlowProps>, env: LayoutEnv, pages: LaidPage[])
     throw new Error(`behavon-jspdfex: <Flow> has no content height: margin + header (${Math.round(contentTop)}px) + footer (${Math.round(pageH - contentBottom)}px) fill the ${Math.round(pageH)}px page`);
   }
 
-  // 블록 측정 (문서 순서 = 각주 번호 순서). 진단 페이지는 이 Flow의 첫 페이지로 둔다 (0이나 앞 Page 번호가 남지 않게).
+  // 블록 측정 (문서 순서 = 각주 번호 순서). 이때는 블록이 놓일 쪽을 모른다: 진단 쪽을 이 Flow의 첫 쪽으로 적어 두고,
+  // 블록이 놓일 때 그 쪽으로 고친다 (placeDiagnostics).
   ctx.diagnostics.page = pages.length + 1;
+  const diagFrom = ctx.diagnostics.items.length;
   const kids = flow.children.filter((c): c is PdfNode => typeof c !== 'string');
   const blocks: FlowBlock[] = kids.map((k) => {
     if (k.type === 'pagebreak') return makeBlock(k, 0, null, 0, ctx);
     const spanAll = (k.props as { span?: unknown }).span === 'all' || colCount === 1;
     const w = spanAll ? contentW : planColW;
-    const s = measureNode(k, ctx, { maxW: w, maxH: fullH, stretchW: true });
+    // 표 회전: 단일 단 Flow의 직속 자식일 때만 돌린다. 표 폭 = 쪽 내용 높이 (다단이면 table.ts가 TABLE_ROTATE_IN_COLUMNS를 남기고 돌리지 않는다)
+    const rotated = k.type === 'table' && (k.props as { rotate?: unknown }).rotate === true && colCount === 1;
+    if (rotated) ctx.docState.rotatedTableWidth.set(k, fullH);
+    else ctx.docState.rotatedTableWidth.delete(k);
+    let s = measureNode(k, ctx, { maxW: w, maxH: fullH, stretchW: true });
     const fn = footnotesIn(k, null, ctx);
     let footH = 0;
     if (fn.length > 0) {
       const fb = footnoteBlock(fn, ctx) as PdfNode;
       footH = measureNode(fb, ctx, { maxW: contentW, maxH: pageH, stretchW: true }).h;
     }
-    return makeBlock(k, s.h, breakPartsOf(k, ctx), footH, ctx);
+    if (rotated && footH > EPS) {
+      // 돌린 표의 각주는 첫 조각의 쪽 아래에 예약되어 그 쪽의 내용 높이가 footH만큼 준다. 표 폭(돌리기 전)은 조각마다 같아야 하므로
+      // 각주를 뺀 높이로 다시 잰다 (BUG-034). 셀 노드·각주 번호는 문서 상태에 남아 있어 그대로 다시 쓴다
+      ctx.docState.rotatedTableWidth.set(k, Math.max(0, fullH - footH));
+      s = measureNode(k, ctx, { maxW: w, maxH: fullH, stretchW: true });
+    }
+    return makeBlock(k, s.h, breakPartsOf(k, ctx), footH, ctx, rotated);
   });
+
+  const unplaced = new Map<PdfNode, LayoutDiagnostic[]>();
+  for (const d of ctx.diagnostics.items.slice(diagFrom)) {
+    const n = ctx.diagnostics.nodeOf(d);
+    if (n) unplaced.set(n, [...(unplaced.get(n) ?? []), d]);
+  }
 
   let cursor: Cursor = { idx: 0, from: 0 };
   const onForced = (b: FlowBlock, measured: number, limit: number) => {
@@ -267,7 +329,9 @@ function layoutFlow(flow: PdfNode<FlowProps>, env: LayoutEnv, pages: LaidPage[])
     let footH = 0;
     let need = 0;
     let result: { items: PlacedItem[]; cursor: Cursor; dividers: LaidPage['colDividers']; entries: Array<{ n: number; node: PdfNode }> } | null = null;
+    let laidBottom = contentBottom;
     for (let attempt = 0; attempt < 3; attempt++) {
+      laidBottom = contentBottom - footH;
       result = fillPage(blocks, cursor, contentX, contentTop, contentBottom - footH, contentW, widths, colGap, gap, props.fill ?? 'sequential', onForced, ctx, props.colDivider);
       need = result.entries.length > 0 ? measureNode(footnoteBlock(result.entries, ctx) as PdfNode, ctx, { maxW: contentW, maxH: pageH, stretchW: true }).h : 0;
       if (need <= footH + EPS) break;
@@ -276,7 +340,11 @@ function layoutFlow(flow: PdfNode<FlowProps>, env: LayoutEnv, pages: LaidPage[])
     // 예약(footH)보다 실제 각주가 작아졌으면 각주 상자를 실제 높이로 줄여 바닥글 바로 위에 붙인다 (콘텍츠는 더 큰 예약으로 배치됐으므로 겹치지 않는다)
     footH = Math.min(footH, need);
     const r = result as NonNullable<typeof result>;
-    for (const it of r.items) assignPages(it.node, it.slice, number, ctx);
+    reportSeparatedHeading(r.items, blocks, r.cursor, laidBottom, gap, ctx);
+    for (const it of r.items) {
+      assignPages(it.node, it.slice, number, ctx);
+      placeDiagnostics(it.node, it.slice, number, unplaced, ctx);
+    }
     const footnotes = r.entries.length > 0 ? footnoteBlock(r.entries, ctx) : null;
     if (footnotes) measureNode(footnotes, ctx, { maxW: contentW, maxH: pageH, stretchW: true });
     pages.push({
@@ -306,6 +374,41 @@ function layoutFlow(flow: PdfNode<FlowProps>, env: LayoutEnv, pages: LaidPage[])
       cursor = { idx: cursor.idx + 1, from: 0 };
     }
   }
+}
+
+/**
+ * 확정된 페이지가 제목(breakPolicy="avoidBreakAfter")으로 끝나고 그 뒤 내용이 다음 페이지로 넘어가면 HEADING_SEPARATED를 기록한다.
+ *  - Flow 직속 제목 블록이 페이지 마지막에 놓였고 다음 블록이 PageBreak가 아닐 때
+ *  - 분할 블록(Section·Col) 조각이 avoidBreakAfter 자식으로 끝날 때 (그 뒤 자식이 남았거나, 블록이 끝났고 다음 블록이 있을 때)
+ * 각주 수렴·balance 탐색의 시험 배치가 아니라 확정 결과만 보므로 한 페이지에 한 번만 판정한다.
+ */
+function reportSeparatedHeading(items: PlacedItem[], blocks: FlowBlock[], cursor: Cursor, laidBottom: number, gap: number, ctx: PdfRenderContext): void {
+  const last = items[items.length - 1];
+  if (!last) return;
+  const continues = last.slice !== null && !last.slice.isLast;
+  const block = continues ? (blocks[cursor.idx] as FlowBlock) : blocks.find((b) => b.node === last.node);
+  if (!block) return;
+  let heading: PdfNode | null = null;
+  let need = 0;
+  if (last.slice === null) {
+    if (block.policy === 'avoidBreakAfter') heading = block.node;
+  } else {
+    const child = block.parts?.itemNodes?.[last.slice.to - 1];
+    if (child && policyOf(child) === 'avoidBreakAfter') heading = child;
+  }
+  if (!heading) return;
+  if (continues) {
+    const p = block.parts as NonNullable<FlowBlock['parts']>;
+    const to = last.slice!.to;
+    need = p.gap + sliceHeight(p, to, to + 1, false, to + 1 === p.items.length);
+  } else {
+    const next = blocks[cursor.idx];
+    // 표 회전은 늘 새 쪽에서 시작하므로 제목과 떨어지는 것이 배치 규칙이다
+    if (!next || next.pageBreak || next.rotated) return;
+    need = gap + leadHeight(next);
+  }
+  const left = Math.max(0, laidBottom - (last.rect.y + last.rect.h));
+  ctx.diagnostics.report('HEADING_SEPARATED', heading, need, left);
 }
 
 function fillPage(
@@ -343,7 +446,7 @@ function fillPage(
     if (avail <= EPS) break;
     const pageEmpty = items.length === 0;
     if (colCount === 1 || b.spanAll) {
-      const r = fillColumn(blocks, cursor, avail, { gap, stopAtSpanAll: false, single: b.spanAll && colCount > 1, onForced, freshStart: pageEmpty });
+      const r = fillColumn(blocks, cursor, avail, { gap, stopAtSpanAll: false, single: b.spanAll && colCount > 1, onForced, freshStart: pageEmpty, rotatedAvail: contentW });
       if (r.placed.length === 0) break; // 남은 공간에 못 넣음 → 다음 페이지
       for (const p of r.placed) push(p, contentX, contentW, y + gapBefore);
       y += gapBefore + r.used;

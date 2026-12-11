@@ -58,7 +58,7 @@ You get a first page headed "1. Summary" with two lines, then a page headed "2. 
    </Col>
    ```
 
-5. **Keep a heading with what follows it.** `breakPolicy="avoidBreakAfter"` on a heading means: stay on this page only if the start of the next block fits here too. Otherwise the heading moves to the next page with it. On an empty page the heading is placed anyway.
+5. **Keep a heading with what follows it.** `breakPolicy="avoidBreakAfter"` on a heading means: stay on this page only if the start of the next block fits here too. Otherwise the heading moves to the next page with it. On an empty page the heading is placed anyway. If a heading still ends up separated from its content (for example, as the last child of a `Section` slice, or alone on an otherwise empty page with the content after it on the next page), a `HEADING_SEPARATED` warning (`severity: 'warning'`) is added to the diagnostics. Warnings do not count as failures for `strictLayout` or `hasOverflow`.
 
    ```tsx
    <Text size={18} bold breakPolicy="avoidBreakAfter">2. Details</Text>
@@ -95,9 +95,10 @@ Props on any block of a `Flow` (`Col`, `Section`, `Text`, `Table`, and the rest)
 - **A `PageBreak` at the top of the flow does nothing.** That is by design: a leading or repeated `PageBreak` only updates `sectionTitle` and never leaves a blank page.
 - **The header still shows the old title on the new page.** `sectionTitle` is set on the `PageBreak`, not on the heading `Text`. Only `Flow` and `PageBreak` have `sectionTitle`.
 - **A card jumps to the next page and leaves half a page empty.** Its policy is `keepTogether`. Use a `Section`, or add `breakPolicy="split"` to the `Col`.
+- **A cut card ignores `justify` and `reverse`.** Each part of a cut `Col` or `Section` stacks its children from the top in source order. Keep `justify` and `reverse` for boxes that stay in one piece.
 - **`split` has no effect on a `Row` or an `Image`.** Only `Col`, `Section`, `Text`, and `Table` can be cut. Change the structure so the long content is a column of children directly under the `Flow`.
 - **A table inside a section is not cut by rows.** The section is cut between its children and the table is one child. Move the table out of the section, directly under the `Flow`.
-- **An `UNBREAKABLE_OVERFLOW` warning appears.** A block, or the first child of a splittable block, is taller than an empty page. It is placed anyway and spills past the margin. Make it smaller or split it into more children.
+- **An `UNBREAKABLE_OVERFLOW` error appears in the diagnostics.** A block, or the first child of a splittable block, is taller than an empty page. It is placed anyway and spills past the margin. Make it smaller or split it into more children.
 
 ## Try it
 
@@ -110,5 +111,5 @@ Props on any block of a `Flow` (`Col`, `Section`, `Text`, `Table`, and the rest)
 - [Flow](./03-flow.md): the stream that these props act on, and `sectionTitle` in headers.
 - [Section and bookmarks](./04-section-and-bookmarks.md): the block that splits by default.
 - [Table](./16-table.md): how a table is cut by rows and repeats its header.
-- [Overflow diagnostics](./31-overflow-diagnostics.md): what `UNBREAKABLE_OVERFLOW` and the other warnings mean.
-- [Background, border, radius](./10-background-border-radius.md): the decorations that `boxBreak` finishes.
+- [Overflow diagnostics](./31-overflow-diagnostics.md): what `UNBREAKABLE_OVERFLOW` and the other diagnostics mean, and `HEADING_SEPARATED` for a heading left alone.
+- [Background, border and radius](./10-background-border-radius.md): the decorations that `boxBreak` finishes.

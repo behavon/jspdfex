@@ -42,7 +42,7 @@ await downloadPdf(<Sheet />, 'sizes.pdf');
 
 ## 하나씩 살펴보기
 
-1. **가상 px로 생각합니다.** 페이지 너비는 기본 1200px입니다. `p={48}`인 `Page`는 본문에 1104px를 남깁니다. 너비 1200px 화면을 디자인하듯 크기를 고르면 어떤 용지에도 비율대로 맞춰집니다. 용지에서 전체를 더 크게 하려면 렌더링 설정의 `designWidth`를 낮추고(`{ designWidth: 800 }`이면 A4에서 14px 폰트가 약 10pt로 인쇄됩니다), 더 작게 하려면 높입니다. `Page`나 `Flow` 하나만 자기 `designWidth`를 가질 수도 있습니다.
+1. **가상 px로 생각합니다.** 페이지 너비는 기본 1200px입니다. `p={48}`인 `Page`는 콘텐츠에 1104px를 남깁니다. 너비 1200px 화면을 디자인하듯 크기를 고르면 어떤 용지에도 비율대로 맞춰집니다. 용지에서 전체를 더 크게 하려면 렌더링 설정의 `designWidth`를 낮추고(`{ designWidth: 800 }`이면 A4에서 14px 폰트가 약 10pt로 인쇄됩니다), 더 작게 하려면 높입니다. `Page`나 `Flow`마다 자기 `designWidth`를 따로 정할 수도 있습니다.
 
 2. **`w`와 `h`로 크기를 고정합니다.** 둘 다 px 단위입니다. `w`가 없으면 상자는 `Col` 부모 안에서는 전체 너비를, `Row` 안에서는 내용 너비만 차지합니다([Col과 Row](./08-col-and-row.md)를 보세요). `h`가 없으면 내용 높이만큼입니다. 고정 `h`보다 큰 내용은 그대로 그려지고 넘침으로 보고됩니다([넘침 진단](./31-overflow-diagnostics.md)을 보세요).
 
@@ -61,7 +61,7 @@ await downloadPdf(<Sheet />, 'sizes.pdf');
 
 ## 옵션
 
-상자(`Col`, `Row`, `ZBox`, `MultiCol`)의 크기·간격 속성(`Grid`는 모두 가지되 Grid 자식의 `flex`는 무시하고, `Page`는 `gap`과 안쪽 여백만 가집니다):
+`Col`, `Row`, `ZBox`, `MultiCol`의 크기·간격 속성입니다. `Grid`도 모두 갖지만 자식의 `flex`는 무시합니다. `Page`는 `gap`과 안쪽 여백만 가집니다(다른 속성은 [Document와 Page](./02-document-and-page.md)에 있습니다).
 
 | 속성 | 타입 | 기본값 | 하는 일 |
 | --- | --- | --- | --- |

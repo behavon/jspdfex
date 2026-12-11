@@ -4,7 +4,7 @@
  * 좌표계: A4 pt (595.28 × 841.89), designWidth 1200 → K = 595.28/1200 px→pt, y는 아래 원점으로 플립.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { Document, Page, Svg, renderPdfToBytes, sizeSvgMarkup, ByteLruCache, svgCacheKey, parsePathData, parseTransform, apply } from 'behavon-jspdfex';
+import { Document, Page, Svg, BrowserSvgAdapter, renderPdfToBytes, sizeSvgMarkup, ByteLruCache, svgCacheKey, hashString, parsePathData, parseTransform, apply } from 'behavon-jspdfex';
 import { captureChartsSequentially } from '../src/adapters/capture.js';
 import { latin1, RAW } from './helpers';
 import { inBrowser } from './isolated';
@@ -282,6 +282,16 @@ describe('stroke / opacity', () => {
     expect(pdf2).toMatch(/\/ca 0\.25\s*\/CA 0\.4/);
   });
 
+  it('회귀: rgba()의 알파는 버리지 않는다: fill rgba(…, 0.2) → /ca 0.2, fill-opacity 0.5와 곱하면 /ca 0.1, stroke rgba(…/40%) → /CA 0.4; 자식이 불투명 색을 주면 알파는 1로 돌아간다', async () => {
+    const pdf1 = await render(wrap('<rect width="10" height="10" fill="rgba(255, 0, 0, 0.2)"/>'));
+    expect(parseOps(stream(pdf1)).some((o) => o.raw === '1. 0. 0. rg')).toBe(true);
+    expect(pdf1).toMatch(/<<\s*\/ca 0\.2\s*\/CA 1\.\s*>>/);
+    const pdf2 = await render(wrap('<rect width="10" height="10" fill="rgba(255,0,0,0.2)" fill-opacity="0.5" stroke="rgb(0 0 0 / 40%)"/>'));
+    expect(pdf2).toMatch(/\/ca 0\.1\s*\/CA 0\.4/);
+    const pdf3 = await render(wrap('<g fill="rgba(255,0,0,0.2)"><rect width="10" height="10" fill="#00f"/></g>'));
+    expect(pdf3).not.toMatch(/\/ca 0\.2/);
+  });
+
   it('fill="none" + stroke → S만 (f/B 없음), 스트로크 색 RG', async () => {
     const ops = await shapeOps(wrap('<rect width="10" height="10" fill="none" stroke="#00f"/>'));
     const paints = ops.filter((o) => ['f', 'B', 'S', 'f*', 'B*'].includes(o.op)).map((o) => o.op);
@@ -456,6 +466,35 @@ describe('clipPath / gradient', () => {
     const ops = await shapeOps(wrap('<defs><linearGradient id="g"><stop offset="0" stop-color="#00ff00"/><stop offset="1" stop-color="#0000ff"/></linearGradient><radialGradient id="r"><stop offset="0" style="stop-color:#f00"/></radialGradient></defs><rect width="10" height="10" fill="url(#g)"/><rect width="10" height="10" fill="url(#r)"/>'));
     expect(ops.filter((o) => o.op === 'rg').map((o) => o.raw)).toEqual(['0. 1. 0. rg', '1. 0. 0. rg']);
   });
+
+  it('회귀: gradient id는 대소문자를 구분해 찾는다 (Inkscape 기본 id linearGradient1234)', async () => {
+    const ops = await shapeOps(wrap('<defs><linearGradient id="linearGradient1234"><stop offset="0" stop-color="#00ff00"/></linearGradient></defs><rect width="10" height="10" fill="url(#linearGradient1234)"/>'));
+    expect(ops.filter((o) => o.op === 'rg').map((o) => o.raw)).toEqual(['0. 1. 0. rg']);
+  });
+
+  it('회귀: stop-color는 fill과 같은 색 해석을 거친다: rgba()·명명 색·8자리 hex·currentColor·hsl()은 색으로 (예외 없음)', async () => {
+    const stops = ['rgba(0, 0, 255, 0.5)', 'RED', '#00ff0080', 'currentColor', 'hsl(120, 50%, 50%)'];
+    const defs = stops.map((c, i) => `<linearGradient id="g${i}"><stop offset="0" stop-color="${c}"/></linearGradient>`).join('');
+    const rects = stops.map((_, i) => `<rect width="10" height="10" fill="url(#g${i})"/>`).join('');
+    const pdf = await render(wrap(`<defs>${defs}</defs><g color="#ff00ff" fill="#ffff00">${rects}</g>`));
+    const ops = parseOps(stream(pdf));
+    // hsl(120, 50%, 50%) = #40bf40 (0.25 0.75 0.25)
+    expect(ops.filter((o) => o.op === 'rg').map((o) => o.raw)).toEqual(['0. 0. 1. rg', '1. 0. 0. rg', '0. 1. 0. rg', '1. 0. 1. rg', '0.25 0.75 0.25 rg']);
+    // 연산자 자리에 색 원문이 그대로 들어가면 안 된다
+    expect(stream(pdf)).not.toMatch(/#00ff0080|rgba|hsl|currentColor/i);
+    // rgba stop의 알파 0.5
+    expect(pdf).toMatch(/\/ca 0\.5\b/);
+  });
+
+  it('회귀: 자기 stop이 없는 gradient는 href·xlink:href로 가리킨 gradient의 첫 stop을 쓴다 (사슬 포함)', async () => {
+    const ops = await shapeOps(
+      wrap(
+        '<defs><linearGradient id="base"><stop offset="0" stop-color="#0000ff"/></linearGradient><linearGradient id="mid" xlink:href="#base"/><radialGradient id="leaf" href="#mid"/></defs>' +
+          '<rect width="10" height="10" fill="url(#mid)"/><rect width="10" height="10" fill="url(#leaf)"/>',
+      ),
+    );
+    expect(ops.filter((o) => o.op === 'rg').map((o) => o.raw)).toEqual(['0. 0. 1. rg', '0. 0. 1. rg']);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -479,6 +518,118 @@ describe('text', () => {
     expect(mid).toBeLessThan(start);
     // Helvetica H(722)+i(222) = 0.944em → 9.44px → 반폭 4.72px (±0.05px 허용)
     expect((start - mid) / K).toBeCloseTo(4.72, 1);
+  });
+
+  it('회귀: transform의 회전은 글자에도 적용된다: rotate(-90) → Tm [0 1 -1 0 x y] (반시계 90°), 위치는 회전된 점', async () => {
+    // rotate(-90): (x, y) → (y, −x). (−40, 30) → (30, 40)
+    const ops = await shapeOps(wrap('<text transform="rotate(-90)" x="-40" y="30" font-size="10">Hi</text>'));
+    const tm = ops.find((o) => o.op === 'Tm')!;
+    expect(tm).toBeDefined();
+    expect(tm.nums).toEqual([near(0), near(1), near(-1), near(0), near(X(30)), near(Y(40))]);
+    expect(ops.some((o) => o.op === 'Td')).toBe(false);
+  });
+
+  it('회귀: 회전한 글자의 text-anchor 보정은 글자 방향을 따른다: rotate(90)·middle → x는 그대로, y가 반폭만큼 위', async () => {
+    const start = (await shapeOps(wrap('<text transform="rotate(90)" x="40" y="-30" font-size="10">Hi</text>'))).find((o) => o.op === 'Tm')!.nums;
+    const mid = (await shapeOps(wrap('<text transform="rotate(90)" x="40" y="-30" font-size="10" text-anchor="middle">Hi</text>'))).find((o) => o.op === 'Tm')!.nums;
+    expect(mid[4]).toBeCloseTo(start[4]!, 4);
+    // 시계 90° 회전: 글자는 아래로 흐른다. 반폭 4.72px만큼 위(PDF y는 큼)에서 시작한다
+    expect((mid[5]! - start[5]!) / K).toBeCloseTo(4.72, 1);
+  });
+
+  it('회귀(BUG-014): <tspan>은 원문 순서대로 이어 그린다: "Total: <tspan>42</tspan> units"', async () => {
+    const ops = await shapeOps(wrap('<text x="10" y="45" font-size="10">Total: <tspan font-weight="bold">42</tspan> units</text>'));
+    expect(ops.filter((o) => o.op === 'Tj').map((o) => o.raw)).toEqual(['(Total: ) Tj', '(42) Tj', '( units) Tj']);
+    const xs = ops.filter((o) => o.op === 'Td').map((o) => o.nums[0]!);
+    expect(xs[0]).toEqual(near(X(10)));
+    expect(xs[1]!).toBeGreaterThan(xs[0]!);
+    expect(xs[2]!).toBeGreaterThan(xs[1]!);
+    // 조각 사이에 틈이 없다: 한 덩어리로 쓴 같은 글자의 폭과 같다 (bold가 없는 Helvetica 폭으로 비교)
+    const endX = async (t: string) => (await shapeOps(wrap(`<text x="10" y="45" font-size="10" text-anchor="end">${t}</text>`))).find((o) => o.op === 'Td')!.nums[0]!;
+    const w = (await endX('a')) - (await endX('Total: a')); // 끝 공백은 잘리므로 'a'를 붙여 잰 뒤 뺀다
+    expect(xs[1]! - xs[0]!).toBeCloseTo(w, 4);
+  });
+
+  it('회귀(BUG-014): x·y가 있는 <tspan>은 그 자리에서 새로 시작하고, dy는 줄을 내린다', async () => {
+    const ops = await shapeOps(wrap('<text x="10" y="20" font-size="10">A<tspan x="10" y="40">B</tspan><tspan x="10" dy="15">C</tspan></text>'));
+    const tds = ops.filter((o) => o.op === 'Td').map((o) => o.nums);
+    expect(tds).toEqual([pt(10, 20), pt(10, 40), pt(10, 55)]);
+  });
+
+  it('회귀(BUG-014): text-anchor=middle은 조각 전체 폭을 기준으로 맞춘다', async () => {
+    const one = (await shapeOps(wrap('<text x="50" y="45" font-size="10" text-anchor="middle">HiHi</text>'))).find((o) => o.op === 'Td')!.nums[0]!;
+    const two = (await shapeOps(wrap('<text x="50" y="45" font-size="10" text-anchor="middle">Hi<tspan>Hi</tspan></text>'))).find((o) => o.op === 'Td')!.nums[0]!;
+    expect(two).toBeCloseTo(one, 4);
+  });
+});
+
+describe('<text> 글자별 위치 목록 · <textPath> (BUG-014)', () => {
+  /** 글자 하나의 폭(pt): 같은 글꼴로 "c<tspan>H</tspan>"를 그렸을 때 둘째 조각이 밀린 거리 */
+  const widthPt = async (c: string) => {
+    const xs = (await shapeOps(wrap(`<text x="0" y="20" font-size="10">${c}<tspan>H</tspan></text>`))).filter((o) => o.op === 'Td').map((o) => o.nums[0]!);
+    return xs[1]! - xs[0]!;
+  };
+
+  it('x 목록은 글자마다 자리를 정하고, 목록이 끝난 뒤 글자는 앞 글자에 이어진다. dx 목록의 n번째 값은 n번째 글자를 민다', async () => {
+    const ops = await shapeOps(wrap('<text x="10 30 50" y="20" dx="0 0 0 5" font-size="10">ABCD</text>'));
+    expect(ops.filter((o) => o.op === 'Tj').map((o) => o.raw)).toEqual(['(A) Tj', '(B) Tj', '(C) Tj', '(D) Tj']);
+    const tds = ops.filter((o) => o.op === 'Td').map((o) => o.nums);
+    expect(tds.slice(0, 3)).toEqual([pt(10, 20), pt(30, 20), pt(50, 20)]);
+    expect(tds[3]![0]!).toBeCloseTo(X(50) + (await widthPt('C')) + X(5), 4);
+    expect(tds[3]![1]!).toBeCloseTo(Y(20), 4);
+  });
+
+  it('<tspan>의 목록이 <text>의 목록보다 먼저다. dy 목록은 그 글자부터 줄을 내린다', async () => {
+    const ops = await shapeOps(wrap('<text x="1 2 3 4" y="20" font-size="10">A<tspan x="40 60" dy="0 10">BC</tspan>D</text>'));
+    const tds = ops.filter((o) => o.op === 'Td').map((o) => o.nums);
+    // A: text의 x[0]. B·C: tspan의 x. D: text의 넷째 글자라 x[3]=4, 줄은 C가 내린 30 그대로
+    expect(tds).toEqual([pt(1, 20), pt(40, 20), pt(60, 30), pt(4, 30)]);
+  });
+
+  it('<textPath>: 글자 가운데가 놓인 패스 지점의 방향으로 한 글자씩 놓는다 (꺾인 뒤는 아래 방향)', async () => {
+    const w = (await widthPt('H')) / K; // px
+    const ops = await shapeOps(wrap('<defs><path id="p" d="M10 50 L50 50 L50 90"/></defs><text font-size="10"><textPath href="#p" startOffset="30">HH</textPath></text>'));
+    expect(ops.filter((o) => o.op === 'Tj')).toHaveLength(2);
+    // 첫 글자: 가운데 30 + w/2 < 40 이라 가로 구간. 시작점 (10 + 30, 50)
+    expect(ops.find((o) => o.op === 'Td')!.nums).toEqual(pt(40, 50));
+    // 둘째 글자: 가운데 30 + 1.5w 는 40을 넘어 세로 구간. 가운데 (50, 50 + 1.5w − 10), 시작점은 거기서 w/2 위 = (50, 40 + w)
+    const tm = ops.find((o) => o.op === 'Tm')!.nums;
+    expect(tm.slice(0, 4)).toEqual([near(0), near(-1), near(1), near(0)]);
+    expect(tm.slice(4)).toEqual(pt(50, 40 + w));
+  });
+
+  it('<textPath> startOffset 백분율과 text-anchor=middle, xlink:href, 패스 끝을 넘는 글자는 그리지 않는다', async () => {
+    const w = (await widthPt('H')) / K;
+    const mid = await shapeOps(wrap('<path id="q" d="M10 50 H90" fill="none"/><text font-size="10" text-anchor="middle"><textPath xlink:href="#q" startOffset="50%">HH</textPath></text>'));
+    expect(mid.filter((o) => o.op === 'Td').map((o) => o.nums)).toEqual([pt(50 - w, 50), pt(50, 50)]);
+    // 패스 길이 20: 글자 가운데가 0.5w, 1.5w, 2.5w … 인데 20 안에 드는 것만 그린다
+    const cut = await shapeOps(wrap('<path id="s" d="M10 50 H30" fill="none"/><text font-size="10"><textPath href="#s">HHHHHH</textPath></text>'));
+    const expected = [0, 1, 2, 3, 4, 5].filter((i) => (i + 0.5) * w <= 20).length;
+    expect(expected).toBeGreaterThan(0);
+    expect(expected).toBeLessThan(6);
+    expect(cut.filter((o) => o.op === 'Tj')).toHaveLength(expected);
+    // 가리키는 패스가 없으면 글자를 내지 않는다
+    const none = await shapeOps(wrap('<text font-size="10"><textPath href="#nope">HH</textPath></text>'));
+    expect(none.filter((o) => o.op === 'Tj')).toHaveLength(0);
+  });
+});
+
+describe('display / visibility (BUG-015)', () => {
+  it('display:none은 요소와 자식 전부를, visibility:hidden은 그 요소를 그리지 않는다. 숨긴 그룹 안의 visibility="visible"은 그린다', async () => {
+    const ops = pathOps(await shapeOps(wrap(
+      '<g display="none"><rect x="1" y="1" width="5" height="5"/><rect visibility="visible" x="2" y="2" width="5" height="5"/></g>' +
+      '<rect style="display: none" x="3" y="3" width="5" height="5"/>' +
+      '<rect visibility="hidden" x="4" y="4" width="5" height="5"/>' +
+      '<g style="visibility:hidden"><rect x="5" y="5" width="5" height="5"/><rect visibility="visible" x="60" y="60" width="5" height="5"/></g>' +
+      '<text x="10" y="90" visibility="hidden">gone</text>',
+    )));
+    expect(ops.filter((o) => o.op === 'f')).toHaveLength(1);
+    expect(ops.find((o) => o.op === 'm')!.nums).toEqual(pt(60, 60));
+  });
+
+  it('숨긴 <text>와 <tspan>은 글자를 내지 않는다', async () => {
+    const ops = await shapeOps(wrap('<text x="10" y="45" font-size="10" visibility="hidden">gone</text><text x="10" y="65" font-size="10">a<tspan display="none">b</tspan><tspan visibility="hidden">c</tspan>d</text>'));
+    expect(ops.filter((o) => o.op === 'Tj').map((o) => o.raw)).toEqual(['(a) Tj', '(d) Tj']);
   });
 });
 
@@ -536,26 +687,106 @@ describe('sizeSvgMarkup', () => {
   });
 });
 
+describe('sizeSvgMarkup: 벡터 변환기와 같은 뷰포트 규칙 (BUG-016)', () => {
+  it('viewBox가 없고 width가 백분율이거나 없으면 그 축은 출력 상자 크기(Virtual px)를 쓴다 (캔버스 픽셀이 아니다)', () => {
+    // 캔버스 600×400 (pixelRatio 2), 출력 상자 300×200
+    expect(sizeSvgMarkup('<svg><rect/></svg>', 600, 400, 300, 200)).toContain('viewBox="0 0 300 200"');
+    expect(sizeSvgMarkup('<svg width="100%" height="50"><rect/></svg>', 600, 400, 300, 200)).toContain('viewBox="0 0 300 50"');
+    expect(sizeSvgMarkup('<svg width="30"><rect/></svg>', 600, 400, 300, 200)).toContain('viewBox="0 0 30 200"');
+  });
+
+  it('viewBox가 있으면 그대로 두고, preserveAspectRatio는 항상 none 하나다 (방향별로 따로 늘어난다: docs 20-svg)', () => {
+    const out = sizeSvgMarkup('<svg viewBox="0 0 100 50" preserveAspectRatio="xMinYMin slice"><rect/></svg>', 400, 400, 200, 200);
+    expect(out.match(/viewBox=/g)).toHaveLength(1);
+    expect(out).toContain('viewBox="0 0 100 50"');
+    expect(out.match(/preserveAspectRatio=/g)).toHaveLength(1);
+    expect(out).toContain('preserveAspectRatio="none"');
+    expect(sizeSvgMarkup('<svg width="30" height="20"><rect/></svg>', 300, 200)).toContain('preserveAspectRatio="none"');
+  });
+});
+
+describe('BrowserSvgAdapter 동시 요청 (BUG-033)', () => {
+  it('겹친 두 요청은 차례로 그려져 각 PNG가 자기 치수·내용을 지키고, 작업 중 reset은 끝난 뒤에 반납한다', async () => {
+    const g = globalThis as { OffscreenCanvas?: unknown };
+    const prev = g.OffscreenCanvas;
+    const made: Array<{ width: number; height: number }> = [];
+    class FakeCanvas {
+      width: number;
+      height: number;
+      drawn = '';
+      constructor(w: number, h: number) {
+        this.width = w;
+        this.height = h;
+        made.push(this);
+      }
+      getContext() {
+        return { clearRect: () => { this.drawn = ''; } };
+      }
+      async convertToBlob() {
+        const text = `${this.width}x${this.height}:${this.drawn}`;
+        return { arrayBuffer: async () => new TextEncoder().encode(text).buffer } as unknown as Blob;
+      }
+    }
+    g.OffscreenCanvas = FakeCanvas;
+    try {
+      // 첫 요청의 그리기를 늦게 끝내 둘째 요청이 그 사이에 들어오게 한다
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>((r) => (releaseFirst = r));
+      const canvg = {
+        fromString: (ctx: unknown, svg: string) => ({
+          render: async () => {
+            const canvas = made[0] as unknown as FakeCanvas;
+            if (svg.includes('first')) await firstGate;
+            canvas.drawn = svg.includes('first') ? 'first' : 'second';
+            void ctx;
+          },
+        }),
+      };
+      const adapter = new BrowserSvgAdapter({ canvg });
+      const a = adapter.rasterize({ svg: '<svg><!--first--></svg>', widthPx: 10, heightPx: 5, pixelRatio: 1 });
+      const b = adapter.rasterize({ svg: '<svg><!--second--></svg>', widthPx: 30, heightPx: 7, pixelRatio: 1 });
+      adapter.reset(); // 다른 렌더가 끝나며 부른 reset: 작업이 남아 있으므로 미룬다
+      await Promise.resolve();
+      releaseFirst();
+      const [pa, pb] = await Promise.all([a, b]);
+      expect(new TextDecoder().decode(pa)).toBe('10x5:first');
+      expect(new TextDecoder().decode(pb)).toBe('30x7:second');
+      // 미룬 reset이 마지막 작업 뒤에 캔버스를 반납했다
+      await Promise.resolve();
+      expect([made[0]!.width, made[0]!.height]).toEqual([0, 0]);
+    } finally {
+      g.OffscreenCanvas = prev;
+    }
+  });
+});
+
 describe('ByteLruCache / svgCacheKey', () => {
   it('바이트 상한 초과 시 가장 오래 쓰이지 않은 항목부터 제거하고 get은 최근성을 갱신한다', () => {
-    const c = new ByteLruCache(10);
+    // 항목 크기 = 키 글자 수 × 2 + 값 바이트. 한 글자 키 + 4바이트 = 6
+    const c = new ByteLruCache(14);
     c.set('a', new Uint8Array(4));
     c.set('b', new Uint8Array(4));
     c.get('a');
-    c.set('c', new Uint8Array(4)); // 12 > 10 → b 제거
+    c.set('c', new Uint8Array(4)); // 18 > 14 → b 제거
     expect(c.get('b')).toBeUndefined();
     expect(c.get('a')).toBeDefined();
     expect(c.count).toBe(2);
-    expect(c.size).toBe(8);
-    c.set('big', new Uint8Array(11)); // 상한보다 큰 항목은 저장 안 함
+    expect(c.size).toBe(12);
+    c.set('big', new Uint8Array(9)); // 6 + 9 > 14: 상한보다 큰 항목은 저장 안 함
     expect(c.count).toBe(2);
   });
 
   it('svgCacheKey 는 내용·길이·크기·배율에 따라 달라진다', () => {
     const k = svgCacheKey('<svg/>', 100, 50, 2);
-    expect(k).toMatch(/:6:100x50@2$/);
+    expect(svgCacheKey('<svg/>', 100, 50, 2)).toBe(k);
     expect(svgCacheKey('<svg/>', 100, 50, 3)).not.toBe(k);
+    expect(svgCacheKey('<svg/>', 101, 50, 2)).not.toBe(k);
     expect(svgCacheKey('<svg></svg>', 100, 50, 2)).not.toBe(k);
+  });
+
+  it('회귀(BUG-027): 31배수 해시가 같은 같은 길이의 원문(Aa/BB)도 키가 다르다', () => {
+    expect(hashString('Aa')).toBe(hashString('BB'));
+    expect(svgCacheKey('<svg><text>Aa</text></svg>', 10, 10, 2)).not.toBe(svgCacheKey('<svg><text>BB</text></svg>', 10, 10, 2));
   });
 });
 
@@ -567,17 +798,76 @@ describe('captureChartsSequentially', () => {
       getContext: () => ({ clearRect: vi.fn() }),
       toBlob: (cb: (b: Blob | null) => void) => cb({ arrayBuffer: async () => Uint8Array.from([1, 2, 3]).buffer } as unknown as Blob),
     } as unknown as HTMLCanvasElement;
-    const sizes: Array<[number, number]> = [];
+    const sizes: Array<[number, number, number]> = [];
     const out = await captureChartsSequentially({
       pixelRatio: 2,
       createCanvas: () => canvas,
-      items: [{ key: 'k', w: 10.4, h: 5, render: (cv) => { sizes.push([cv.width, cv.height]); return { destroy }; } }],
+      items: [{ key: 'k', w: 10.4, h: 5, render: (cv, pr) => { sizes.push([cv.width, cv.height, pr]); return { destroy }; } }],
     });
-    expect(sizes).toEqual([[21, 10]]);
+    expect(sizes).toEqual([[21, 10, 2]]);
     expect(canvas.style.width).toBe('10.4px');
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(Array.from(out.k!)).toEqual([1, 2, 3]);
     expect(canvas.width).toBe(0);
     expect(canvas.height).toBe(0);
+
+    // 기본 pixelRatio(2)와 명시값(3)이 render 두 번째 인자로 그대로 전달된다
+    const gotPr: number[] = [];
+    await captureChartsSequentially({
+      createCanvas: () => canvas,
+      items: [{ key: 'd', w: 10, h: 5, render: (_cv, pr) => { gotPr.push(pr); } }],
+    });
+    await captureChartsSequentially({
+      pixelRatio: 3,
+      createCanvas: () => canvas,
+      items: [{ key: 'e', w: 10, h: 5, render: (_cv, pr) => { gotPr.push(pr); } }],
+    });
+    expect(gotPr).toEqual([2, 3]);
+  });
+
+  it('회귀(BUG-031): PNG 인코딩이 실패해도 destroy를 한 번 부르고 캔버스를 0×0으로 돌리며 원래 오류를 던진다', async () => {
+    const cases: Array<[string, (cb: (b: Blob | null) => void) => void, RegExp]> = [
+      ['toBlob null', (cb) => cb(null), /PNG encoding failed/],
+      ['toBlob throw', () => { throw new Error('toBlob boom'); }, /toBlob boom/],
+      ['arrayBuffer reject', (cb) => cb({ arrayBuffer: async () => { throw new Error('buffer boom'); } } as unknown as Blob), /buffer boom/],
+    ];
+    for (const [, toBlob, expected] of cases) {
+      const canvas = { width: 0, height: 0, style: {} as Record<string, string>, toBlob } as unknown as HTMLCanvasElement;
+      const destroy = vi.fn();
+      await expect(
+        captureChartsSequentially({ createCanvas: () => canvas, items: [{ key: 'k', w: 10, h: 10, render: () => ({ destroy }) }] }),
+      ).rejects.toThrow(expected);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect([canvas.width, canvas.height]).toEqual([0, 0]);
+    }
+    // destroy까지 던지면 앞선 인코딩 오류를 남긴다
+    const canvas = { width: 0, height: 0, style: {} as Record<string, string>, toBlob: (cb: (b: Blob | null) => void) => cb(null) } as unknown as HTMLCanvasElement;
+    await expect(
+      captureChartsSequentially({ createCanvas: () => canvas, items: [{ key: 'k', w: 10, h: 10, render: () => ({ destroy: () => { throw new Error('destroy boom'); } }) }] }),
+    ).rejects.toThrow(/PNG encoding failed/);
+  });
+
+  it('회귀(BUG-017): 항목마다 새 캔버스를 쓴다 (2d로 쓴 캔버스는 WebGL 컨텍스트를 주지 않는다)', async () => {
+    // 실제 캔버스처럼 처음 요청한 종류만 주는 가짜 캔버스
+    const made: Array<{ kind: string | null; width: number; height: number }> = [];
+    const createCanvas = () => {
+      const state = { kind: null as string | null, width: 0, height: 0, style: {} as Record<string, string> };
+      made.push(state);
+      return Object.assign(state, {
+        getContext: (kind: string) => (state.kind === null || state.kind === kind ? ((state.kind = kind), {}) : null),
+        toBlob: (cb: (b: Blob | null) => void) => cb({ arrayBuffer: async () => Uint8Array.from([made.length]).buffer } as unknown as Blob),
+      }) as unknown as HTMLCanvasElement;
+    };
+    const got: Array<unknown> = [];
+    await captureChartsSequentially({
+      createCanvas,
+      items: [
+        { key: 'a', w: 10, h: 10, render: (cv) => void got.push(cv.getContext('2d')) },
+        { key: 'b', w: 10, h: 10, render: (cv) => void got.push(cv.getContext('webgl')) },
+      ],
+    });
+    expect(got.every((g) => g !== null)).toBe(true);
+    expect(made).toHaveLength(2);
+    expect(made.map((c) => [c.width, c.height])).toEqual([[0, 0], [0, 0]]);
   });
 });

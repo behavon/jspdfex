@@ -111,7 +111,12 @@ function showDiagnostics(items: LayoutDiagnostic[]) {
   }
 }
 
+/** 가장 최근 run()의 번호. 예제·언어를 빠르게 바꾸면 run()이 겹친다: 늦게 끝난 옛 결과가 새 화면을 덮지 않게 한다 */
+let runSeq = 0;
+
 async function run(action: 'render' | 'measure' | 'download') {
+  const seq = ++runSeq;
+  const stale = () => seq !== runSeq;
   const { ex, v, config } = current();
   $('desc').textContent = ex.description[lang()];
   $('error').textContent = '';
@@ -119,19 +124,26 @@ async function run(action: 'render' | 'measure' | 'download') {
   const t0 = performance.now();
   try {
     const tree = await ex.build(v, lang());
+    if (stale()) return;
+    // 검사 훅: scripts/browser-app-check.mjs의 plainRace가 느린 예제의 렌더를 늦춰 "옛 run이 나중에 끝나는" 순서를 만든다 (REV-006)
+    const beforeRender = (window as { __playgroundBeforeRender?: (id: string) => Promise<void> }).__playgroundBeforeRender;
+    if (beforeRender) await beforeRender(ex.id);
     if (action === 'download') {
       const { pageCount, diagnostics } = await downloadPdf(tree, `${ex.id}.${lang()}.pdf`, config);
+      if (stale()) return;
       $('pages-out').textContent = String(pageCount);
       // downloadPdf는 크기를 돌려주지 않는다. 앞 동작(render·measure)의 Size 값이 남지 않게 비운다.
       $('bytes').textContent = '-';
       showDiagnostics(diagnostics);
     } else if (action === 'measure') {
       const { pageCount, diagnostics } = await measurePdf(tree, config);
+      if (stale()) return;
       $('pages-out').textContent = String(pageCount);
       $('bytes').textContent = '(measure only)';
       showDiagnostics(diagnostics);
     } else {
       const { blob, pageCount, diagnostics } = await renderPdf(tree, config);
+      if (stale()) return;
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = URL.createObjectURL(blob);
       preview.src = currentUrl;
@@ -143,12 +155,14 @@ async function run(action: 'render' | 'measure' | 'download') {
     $('heap').textContent = heap();
     $('fonts').textContent = fontManager.loadedKeys.length > 0 ? fontManager.loadedKeys.join(', ') : 'standard fonts only';
   } catch (err) {
+    if (stale()) return;
     // 실패한 렌더의 결과 칸에 직전 렌더 값이 남지 않게 비운다 (React playground와 같은 표시)
     for (const id of ['pages-out', 'bytes', 'elapsed', 'fonts']) $(id).textContent = '-';
     $<HTMLUListElement>('diag').replaceChildren();
     $('error').textContent = err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err);
   } finally {
-    renderBtn.disabled = measureBtn.disabled = downloadBtn.disabled = false;
+    // 버튼은 가장 최근 run이 끝날 때만 푼다
+    if (!stale()) renderBtn.disabled = measureBtn.disabled = downloadBtn.disabled = false;
   }
 }
 
@@ -243,10 +257,24 @@ function renderInWorker() {
     if (running) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  // 워커 스크립트를 못 읽거나 메시지 처리 밖에서 던지면 응답이 오지 않는다. 그대로 두면 버튼이 잠긴 채 멈춘다
+  const onError = (e: Event) => {
+    target.removeEventListener('message', onMessage);
+    target.removeEventListener('error', onError);
+    target.removeEventListener('messageerror', onError);
+    running = false;
+    target.terminate();
+    if (worker === target) worker = null; // 다음 시도는 새 워커로
+    for (const id of ['pages-out', 'bytes', 'elapsed']) $(id).textContent = '-';
+    benchOut.textContent = `Worker failed: ${(e as ErrorEvent).message || 'could not load or run the worker script'}`;
+    benchBtn.disabled = workerBtn.disabled = false;
+  };
   const onMessage = (e: MessageEvent<WorkerMessage>) => {
     if (serveSvgRaster(target, e.data, svg)) return;
     if (e.data.id !== id) return;
-    worker?.removeEventListener('message', onMessage);
+    target.removeEventListener('message', onMessage);
+    target.removeEventListener('error', onError);
+    target.removeEventListener('messageerror', onError);
     running = false;
     const wall = performance.now() - t0;
     const fps = frames / (wall / 1000);
@@ -266,6 +294,8 @@ function renderInWorker() {
     benchBtn.disabled = workerBtn.disabled = false;
   };
   worker.addEventListener('message', onMessage);
+  worker.addEventListener('error', onError);
+  worker.addEventListener('messageerror', onError);
   worker.postMessage(req);
 }
 

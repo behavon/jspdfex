@@ -30,11 +30,22 @@ export function hashString(str: string): string {
   return (hash >>> 0).toString(36);
 }
 
+/**
+ * 래스터 결과 캐시 키. 해시만 쓰면 다른 SVG가 같은 키를 받을 수 있으므로(BUG-027: `Aa`와 `BB`는 31배수 해시가 같다)
+ * 원문 전체를 키에 넣어 원문이 같을 때만 같은 키가 되게 한다.
+ */
 export function svgCacheKey(svg: string, widthPx: number, heightPx: number, pixelRatio: number): string {
-  return `${hashString(svg)}:${svg.length}:${widthPx}x${heightPx}@${pixelRatio}`;
+  return `${widthPx}x${heightPx}@${pixelRatio}:${svg}`;
 }
 
-/** 바이트 총량 상한 LRU 캐시. 상한을 넘으면 가장 오래 쓰이지 않은 항목부터 버린다. */
+function entryBytes(key: string, value: Uint8Array): number {
+  return key.length * 2 + value.byteLength;
+}
+
+/**
+ * 바이트 총량 상한 LRU 캐시. 상한을 넘으면 가장 오래 쓰이지 않은 항목부터 버린다.
+ * 키에 SVG 원문이 들어가므로 키 문자열도 UTF-16 2바이트/글자로 총량에 센다.
+ */
 export class ByteLruCache {
   private readonly map = new Map<string, Uint8Array>();
   private bytes = 0;
@@ -59,19 +70,19 @@ export class ByteLruCache {
   }
 
   set(key: string, value: Uint8Array): void {
-    if (value.byteLength > this.maxBytes) return;
+    if (entryBytes(key, value) > this.maxBytes) return;
     const prev = this.map.get(key);
     if (prev) {
-      this.bytes -= prev.byteLength;
+      this.bytes -= entryBytes(key, prev);
       this.map.delete(key);
     }
     this.map.set(key, value);
-    this.bytes += value.byteLength;
+    this.bytes += entryBytes(key, value);
     while (this.bytes > this.maxBytes) {
       const oldest = this.map.keys().next();
       if (oldest.done) break;
       const evicted = this.map.get(oldest.value) as Uint8Array;
-      this.bytes -= evicted.byteLength;
+      this.bytes -= entryBytes(oldest.value, evicted);
       this.map.delete(oldest.value);
     }
   }

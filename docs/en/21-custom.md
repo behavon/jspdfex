@@ -47,7 +47,7 @@ You get one A4 page with a ruler across the content width: a base line 40 px bel
 
 1. **Give it a height and a paint function.** `h` is required; the layout reserves exactly that height and never measures what you draw. `paint(doc, rect, ctx)` runs once for each page the node appears on. `rect` has `x`, `y`, `w`, `h` in px, measured from the top-left corner of the page.
 
-2. **Convert every length with `ctx.tx()`.** `ctx.tx(px)` turns a px value into the document unit, for x, y, widths, heights, radii, and line widths alike. `ctx.ty(px)` does the same for vertical values. The usual pattern is to compute in px and convert at the jsPDF call:
+2. **Convert every length with `ctx.tx()`.** `ctx.tx(px)` turns a px value into the document unit, for x, y, widths, heights, radii, and line widths alike. `ctx.ty(px)` is the same function under another name, for readability with vertical values; both work for any length. The usual pattern is to compute in px and convert at the jsPDF call:
 
    ```tsx
    const r = ctx.tx(rect.h / 2);
@@ -74,7 +74,7 @@ You get one A4 page with a ruler across the content width: a base line 40 px bel
    doc.text('42 ms', ctx.tx(rect.x + (rect.w - w) / 2), ctx.tx(rect.y + rect.h / 2 + (20 * asc) / 2), { baseline: 'alphabetic' });
    ```
 
-5. **Use theme colors and the line shorthand.** `ctx.tokens` holds the theme colors by name, so `ctx.tokens.primary` is the same blue every other node uses. `ctx.drawLine(x1, y1, x2, y2, '1 dashed #2E5DCC')` draws a line from px coordinates with the same string form as `border`, including `border` and other tokens:
+5. **Use theme colors and the line shorthand.** `ctx.tokens` holds the theme colors by name, so `ctx.tokens.primary` is the same blue every other node uses. `ctx.drawLine(x1, y1, x2, y2, '1 dashed #2E5DCC')` draws a line from px coordinates with the same string form as the `border` prop; color tokens such as `border` work too:
 
    ```tsx
    ctx.drawLine(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, `1 dashed ${ctx.tokens.primary}`);
@@ -106,7 +106,6 @@ Helpers on `ctx` that `paint` uses most:
 | `ctx.drawLine(x1, y1, x2, y2, shorthand)` | Line from px coordinates with the `'1 dashed color'` form. |
 | `ctx.tokens`, `ctx.theme` | Theme colors by name, and the whole theme. |
 | `ctx.defaultFontFamily` | The document's font family. |
-| `ctx.dryRun` | `true` inside `measurePdf`, where `paint` is not called. |
 
 ## Common mistakes
 

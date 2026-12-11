@@ -5,11 +5,12 @@
 
 import { registerNode, type LayoutConstraints, type NodeImpl, type PdfRenderContext } from '../core/compiler.js';
 import type { Rect, Size } from '../core/layout-math.js';
-import { applyTextColor, fillShape, withGraphicsState } from '../core/paint.js';
+import { applyOpacity, applyTextColor, fillShape, withGraphicsState } from '../core/paint.js';
 import { normalizeRadii } from '../core/bezier-box.js';
 import { parseColor } from '../core/shorthand.js';
 import { defineLeaf } from '../core/vnode.js';
 import type { NodeMetaProps } from './box.js';
+import { splitByFont } from './text.js';
 
 export interface SparklineProps extends NodeMetaProps {
   data: number[];
@@ -93,6 +94,7 @@ const sparklineImpl: NodeImpl<SparklineProps> = {
       if (p.fill && data.length > 1) {
         const c = parseColor(p.fill, ctx.tokens);
         withGraphicsState(ctx, () => {
+          applyOpacity(ctx, c.alpha, undefined);
           doc.setFillColor(c.hex);
           doc.moveTo(coords.tx(xOf(0)), coords.tx(rect.y + rect.h));
           data.forEach((v, i) => doc.lineTo(coords.tx(xOf(i)), coords.tx(yOf(v))));
@@ -102,18 +104,25 @@ const sparklineImpl: NodeImpl<SparklineProps> = {
         });
       }
       const stroke = parseColor(p.stroke ?? 'primary', ctx.tokens);
-      doc.setDrawColor(stroke.hex);
-      doc.setLineWidth(coords.tx(sw));
-      doc.setLineJoin('round');
-      doc.setLineCap('round');
       if (data.length > 1) {
-        doc.moveTo(coords.tx(xOf(0)), coords.tx(yOf(data[0] as number)));
-        for (let i = 1; i < data.length; i++) doc.lineTo(coords.tx(xOf(i)), coords.tx(yOf(data[i] as number)));
-        doc.stroke();
+        withGraphicsState(ctx, () => {
+          applyOpacity(ctx, undefined, stroke.alpha);
+          doc.setDrawColor(stroke.hex);
+          doc.setLineWidth(coords.tx(sw));
+          doc.setLineJoin('round');
+          doc.setLineCap('round');
+          doc.moveTo(coords.tx(xOf(0)), coords.tx(yOf(data[0] as number)));
+          for (let i = 1; i < data.length; i++) doc.lineTo(coords.tx(xOf(i)), coords.tx(yOf(data[i] as number)));
+          doc.stroke();
+        });
       }
       if (p.endDot !== false) {
-        doc.setFillColor(stroke.hex);
-        doc.circle(coords.tx(xOf(data.length - 1)), coords.tx(yOf(data[data.length - 1] as number)), coords.tx(sw * 1.4), 'F');
+        withGraphicsState(ctx, () => {
+          // 끝점은 선 색으로 채우므로 선의 알파를 채우기 투명도로 쓴다
+          applyOpacity(ctx, stroke.alpha, undefined);
+          doc.setFillColor(stroke.hex);
+          doc.circle(coords.tx(xOf(data.length - 1)), coords.tx(yOf(data[data.length - 1] as number)), coords.tx(sw * 1.4), 'F');
+        });
       }
     });
   },
@@ -127,11 +136,13 @@ const progressImpl: NodeImpl<ProgressBarProps> = {
   },
   paint(node, ctx: PdfRenderContext, rect: Rect): void {
     const p = node.props;
-    const total = p.total ?? p.segments.reduce((s, seg) => s + Math.max(0, seg.value), 0);
+    // NaN·Infinity 값은 0으로 본다 (Math.max(0, NaN)은 NaN이라 폭이 NaN이 되고 jsPDF rect가 예외를 낸다)
+    const valueOf = (v: number) => (Number.isFinite(v) ? Math.max(0, v) : 0);
+    const total = p.total ?? p.segments.reduce((s, seg) => s + valueOf(seg.value), 0);
     const radii = normalizeRadii(p.radius ?? rect.h / 2, rect.w, rect.h);
     withGraphicsState(ctx, () => {
       fillShape(ctx, rect, parseColor(p.bg ?? 'surface', ctx.tokens), radii);
-      if (total <= 0) return;
+      if (!(total > 0) || !Number.isFinite(total)) return;
       // 트랙 모양으로 클립한 뒤 세그먼트를 직사각형으로 채운다
       const { doc, coords } = ctx;
       withGraphicsState(ctx, () => {
@@ -140,16 +151,26 @@ const progressImpl: NodeImpl<ProgressBarProps> = {
         let x = rect.x;
         const labelSize = p.labelSize ?? Math.min(10, rect.h * 0.6);
         for (const seg of p.segments) {
-          const w = (Math.max(0, seg.value) / total) * rect.w;
+          const w = (valueOf(seg.value) / total) * rect.w;
           if (w <= 0) continue;
           fillShape(ctx, { x, y: rect.y, w, h: rect.h }, parseColor(seg.color, ctx.tokens));
           if (p.showLabels && seg.label) {
-            ctx.applyFont({ family: ctx.defaultFontFamily, style: 'normal', sizePx: labelSize });
-            const tw = ctx.measureText(seg.label);
+            // 기본 패밀리에 없는 글자(라틴 테마의 한글 등)는 Text처럼 폴백 패밀리로 그린다
+            const base = { family: ctx.defaultFontFamily, style: 'normal', sizePx: labelSize };
+            const parts = splitByFont(seg.label, base, ctx).map((part) => {
+              ctx.applyFont(part.font);
+              return { ...part, w: ctx.measureText(part.text) };
+            });
+            const tw = parts.reduce((s, part) => s + part.w, 0);
             if (tw + 6 <= w) {
               applyTextColor(ctx, parseColor(p.labelColor ?? 'inverse', ctx.tokens));
-              const asc = ctx.fontMetrics({ family: ctx.defaultFontFamily, style: 'normal', sizePx: labelSize }).ascent;
-              doc.text(seg.label, coords.tx(x + (w - tw) / 2), coords.tx(rect.y + rect.h / 2 + (labelSize * asc) / 2 - labelSize * 0.05), { baseline: 'alphabetic', align: 'left' });
+              const asc = ctx.fontMetrics(base).ascent;
+              let lx = x + (w - tw) / 2;
+              for (const part of parts) {
+                ctx.applyFont(part.font);
+                doc.text(part.text, coords.tx(lx), coords.tx(rect.y + rect.h / 2 + (labelSize * asc) / 2 - labelSize * 0.05), { baseline: 'alphabetic', align: 'left' });
+                lx += part.w;
+              }
             }
           }
           x += w;

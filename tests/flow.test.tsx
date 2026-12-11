@@ -2,7 +2,7 @@
  * Phase 3 — <Flow>: 자동 페이지 분할 · breakPolicy · PageBreak/sectionTitle · header/footer 1/N · 북마크/TOC · 가로 혼합 · 다단 · boxBreak · pages 필터
  */
 import { describe, it, expect } from 'vitest';
-import { Document, Page, Flow, Section, Col, Text, PageBreak, TableOfContents, Custom, renderPdf, renderPdfToBytes, measurePdf, type PageStampInfo } from 'behavon-jspdfex';
+import { Document, Page, Flow, Section, Col, Text, PageBreak, TableOfContents, Custom, renderPdf, renderPdfToBytes, measurePdf, LayoutOverflowError, type PageStampInfo } from 'behavon-jspdfex';
 import { latin1, RAW, makePageProbe } from './helpers';
 
 const quiet = { ...RAW, onOverflow: () => {} };
@@ -78,6 +78,116 @@ describe('페이지 분할', () => {
     expect(r.diagnostics.map((d) => d.code)).toContain('UNBREAKABLE_OVERFLOW');
     expect(p.page('huge')).toBe(1);
     expect(p.page('next')).toBe(2);
+  });
+
+  describe('HEADING_SEPARATED: 페이지가 제목(avoidBreakAfter)으로 끝나고 그 뒤 내용이 다음 페이지에서 시작하면 진단을 남긴다', () => {
+    it('Section 안 제목: 제목만 1페이지에 남고 본문이 2페이지로 가면 measured = 본문 400, limit = 남은 1617.13 - 1550', async () => {
+      const p = makePageProbe();
+      const r = await measurePdf(
+        <Document>
+          <Flow margin={40}>
+            {p.box('fill', { h: 1500 })}
+            <Section gap={0}>
+              <Col breakPolicy="avoidBreakAfter" label="annex-heading">{p.box('heading', { h: 50 })}</Col>
+              {p.box('body', { h: 400 })}
+            </Section>
+          </Flow>
+        </Document>,
+        quiet,
+      );
+      expect(r.diagnostics.map((d) => d.code)).toEqual(['HEADING_SEPARATED']);
+      const d = r.diagnostics[0]!;
+      expect(d.page).toBe(1);
+      expect(d.nodePath).toBe('Document > Flow > Section > Col(annex-heading)');
+      expect(d.measuredSize).toBe(400);
+      expect(d.limitSize).toBe(67.13);
+      expect(d.message).toContain('starts on page 2');
+      expect(d.severity).toBe('warning');
+      // 경고는 실패가 아니다: hasOverflow에 세지 않는다
+      expect(r.hasOverflow).toBe(false);
+    });
+
+    it('경고만 있으면 strictLayout에서도 예외 없이 렌더되고, 넘침(error)이 함께 있으면 error만 담아 던진다', async () => {
+      const separated = (
+        <Flow margin={40}>
+          <Col h={1500} />
+          <Section gap={0}>
+            <Col breakPolicy="avoidBreakAfter"><Col h={50} /></Col>
+            <Col h={400} />
+          </Section>
+        </Flow>
+      );
+      const ok = await renderPdf(<Document>{separated}</Document>, { ...RAW, strictLayout: true });
+      expect(ok.diagnostics.map((d) => [d.code, d.severity])).toEqual([['HEADING_SEPARATED', 'warning']]);
+      expect(ok.hasOverflow).toBe(false);
+
+      const both = (
+        <Document>
+          {separated}
+          <Flow margin={40}><Col h={2000} /></Flow>
+        </Document>
+      );
+      const err = await renderPdf(both, { ...RAW, strictLayout: true }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(LayoutOverflowError);
+      expect((err as LayoutOverflowError).diagnostics.map((d) => [d.code, d.severity])).toEqual([['UNBREAKABLE_OVERFLOW', 'error']]);
+    });
+
+    it('기본 경고 출력은 넘침과 경고를 나눠 센다', async () => {
+      const seen: string[] = [];
+      const orig = console.warn;
+      console.warn = (m: string) => { seen.push(m); };
+      try {
+        await measurePdf(<Document><Flow margin={40}><Col h={1500} /><Section gap={0}><Col breakPolicy="avoidBreakAfter"><Col h={50} /></Col><Col h={400} /></Section></Flow></Document>, RAW);
+      } finally {
+        console.warn = orig;
+      }
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatch(/^behavon-jspdfex: 1 layout warning\(s\)\n - \[warning\] HEADING_SEPARATED: /);
+    });
+
+    it('Flow 직속 제목: 빈 페이지에도 다음 블록 첫머리가 함께 안 들어가 제목만 남으면 보고한다', async () => {
+      const r = await measurePdf(
+        <Document>
+          <Flow margin={40}>
+            <Col breakPolicy="avoidBreakAfter"><Col h={50} /></Col>
+            <Col h={1600} />
+          </Flow>
+        </Document>,
+        quiet,
+      );
+      expect(r.pageCount).toBe(2);
+      expect(r.diagnostics.map((d) => [d.code, d.page, d.measuredSize, d.limitSize])).toEqual([['HEADING_SEPARATED', 1, 1600, 1567.13]]);
+    });
+
+    it('제목이 다음 블록과 함께 넘어갔으면(기존 avoidBreakAfter) 보고하지 않는다', async () => {
+      const r = await measurePdf(
+        <Document>
+          <Flow margin={40}>
+            <Col h={1500} />
+            <Col breakPolicy="avoidBreakAfter"><Col h={50} /></Col>
+            <Col h={400} />
+          </Flow>
+        </Document>,
+        quiet,
+      );
+      expect(r.pageCount).toBe(2);
+      expect(r.diagnostics).toEqual([]);
+    });
+
+    it('제목 뒤가 PageBreak면 의도한 나눔이므로 보고하지 않는다', async () => {
+      const r = await measurePdf(
+        <Document>
+          <Flow margin={40}>
+            <Col breakPolicy="avoidBreakAfter"><Col h={50} /></Col>
+            <PageBreak />
+            <Col h={400} />
+          </Flow>
+        </Document>,
+        quiet,
+      );
+      expect(r.pageCount).toBe(2);
+      expect(r.diagnostics).toEqual([]);
+    });
   });
 
   it('breakPolicy="split" Text는 줄 단위로 나뉜다', async () => {
@@ -194,7 +304,8 @@ describe('북마크 · TOC · 링크', () => {
           <Flow margin={40}>
             <Col link="#target" h={30}><Text>go</Text></Col>
             <Col link="https://example.org" h={30}><Text>out</Text></Col>
-            <Col h={1500} />
+            <Col h={900} />
+            <Col h={900} />
             <Col id="target" h={30}><Text>here</Text></Col>
           </Flow>
         </Document>,
@@ -203,7 +314,11 @@ describe('북마크 · TOC · 링크', () => {
     );
     expect(text).toContain('/URI (https://example.org)');
     expect((text.match(/\/Subtype \/Link/g) ?? []).length).toBe(2);
-    expect(text).toMatch(/\/Dest \[\d+ 0 R \/XYZ/);
+    // 대상은 id="target"이 놓인 둘째 쪽이다 (/Kids의 둘째 항목)
+    const kids = /\/Kids \[([^\]]*)\]/.exec(text)![1]!.trim().split(/\s*R\s*/).filter(Boolean);
+    expect(kids).toHaveLength(2);
+    const dest = /\/Dest \[(\d+ 0) R \/XYZ/.exec(text)!;
+    expect(dest[1]).toBe(kids[1]);
   });
 });
 

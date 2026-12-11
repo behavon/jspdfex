@@ -12,7 +12,7 @@
 
 A PDF viewer guarantees only a handful of built-in fonts, and they cover Latin letters only. To show Korean, the PDF must carry a font that has Korean glyphs, called an embedded font. behavon-jspdfex ships a ready-made choice, called the Korean preset: Pretendard, an open-license font, in four weights (Regular, Medium, SemiBold, Bold), downloaded from the jsDelivr CDN as `.woff` files.
 
-The rule is simple. If the option that controls fonts, called `webFonts`, is omitted and any text in the document has a character outside the Latin and common-symbol ranges, the preset loads and becomes the default font of the whole document. If every character is Latin, nothing is downloaded and the text is drawn with Helvetica, a font built into every viewer.
+The rule is simple. If the option that controls fonts, called `webFonts`, is omitted and any text in the document has a character outside the Latin and common-symbol ranges, the preset loads and becomes the default font of the whole document. The scan covers more than `Text`: table data, form values, `ProgressBar` labels, `<text>` in vector SVG, and the nodes returned by table `cell` functions and by `Flow` header, footer and watermark functions. If every character is Latin, nothing is downloaded and the text is drawn with Helvetica, a font built into every viewer.
 
 ## Minimal example
 
@@ -79,7 +79,7 @@ You get one A4 page with a bold Korean title and a line of Korean and English, a
 ## Common mistakes
 
 - **Korean shows as blank or boxes.** `webFonts: false` is set, or Korean appears only in a `Text` with `font="helvetica"`. Remove the `false`, or drop the `font` prop so the default font draws it.
-- **Korean in a `Flow` header or footer is missing, but the body is fine.** The header and footer are functions that run while pages are laid out, so their text is not scanned. A Latin-only body does not trigger the preset. Set `webFonts: 'preset-ko'`.
+- **Korean in a `Flow` header or footer is missing, but the body is fine.** Header, footer and watermark text is scanned too: once with page-1 values before layout, and again for every page after layout. So the cause is the font choice, not the scan: the header text has `font="helvetica"`, or `webFonts` is a [Font manifest](./26-font-manifest.md) with no family that has Korean glyphs, which replaces the preset. A Latin-only body hides the problem. Drop the `font` prop, add a Korean family to the manifest, or set `webFonts: 'preset-ko'`.
 - **The first render takes seconds.** Four `.woff` files are about 4.5 MB in total. The second render is fast because of the cache. If it matters, use fewer weights, or a smaller subset font through the [Font manifest](./26-font-manifest.md).
 - **"font download failed" or a network error.** The page cannot reach jsDelivr (offline, a corporate proxy, or a Content-Security-Policy that blocks `cdn.jsdelivr.net`). Host the font yourself and pass it as a [Font manifest](./26-font-manifest.md).
 - **`italic` looks upright and `weight={300}` looks regular.** The preset has no Italic or Light files, so the nearest weight is used. Supply those files in a manifest, or use one variable font through the [Variable font add-on](./28-variable-font-addon.md).
