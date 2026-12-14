@@ -175,7 +175,9 @@ function buildJsonTemplatesGuide(lang: Lang) {
           <Row gap={14}>
             <Col flex={1}>{roundTrip}</Col>
             <Col flex={1} p={10} bg="surface" radius={6}>
-              <Text size={9} color="muted">{JSON.stringify(roundTrip.children[0], null, 1)}</Text>
+              {/* The dev JSX runtime adds `source` (absolute file path) to each node; leave it out of the printed JSON
+                  so the PDF does not depend on, or reveal, the folder the example was built in. */}
+              <Text size={9} color="muted">{JSON.stringify(roundTrip.children[0], (k, v) => (k === 'source' ? undefined : v), 1)}</Text>
             </Col>
           </Row>
         </Card>
